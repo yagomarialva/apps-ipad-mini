@@ -1,0 +1,12 @@
+.DS_Store
+.venv/
+__pycache__/
+*.ipa
+*.o
+*.deb
+*.zip
+*.mp3
+build/
+dist/
+Payload/
+build_ipa/

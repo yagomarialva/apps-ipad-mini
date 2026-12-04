@@ -1,0 +1,9 @@
+--- !tapi-tbd-v3
+archs:           [ armv6 ]
+uuids:           [ 'armv6: 00000000-0000-0000-0000-000000000001' ]
+platform:        ios
+install-name:    '/usr/lib/libobjc.A.dylib'
+exports:
+  - archs:           [ armv6 ]
+    symbols:         [ _objc_getClass, _sel_registerName, _objc_msgSend, _objc_msgSend_stret, _objc_allocateClassPair, _class_addMethod, _objc_registerClassPair ]
+...

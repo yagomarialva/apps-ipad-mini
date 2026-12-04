@@ -1,0 +1,9 @@
+--- !tapi-tbd-v3
+archs:           [ armv6 ]
+uuids:           [ 'armv6: 00000000-0000-0000-0000-000000000002' ]
+platform:        ios
+install-name:    '/usr/lib/libgcc_s.1.dylib'
+exports:
+  - archs:           [ armv6 ]
+    symbols:         [ ___modsi3, ___divsi3, ___udivsi3, ___umodsi3, ___divdf3, ___muldf3, ___adddf3, ___subdf3, ___fixdfsi, ___floatsidf ]
+...

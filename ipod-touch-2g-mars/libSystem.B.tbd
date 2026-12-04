@@ -1,0 +1,9 @@
+--- !tapi-tbd-v3
+archs:           [ armv6 ]
+uuids:           [ 'armv6: 00000000-0000-0000-0000-000000000000' ]
+platform:        ios
+install-name:    '/usr/lib/libSystem.B.dylib'
+exports:
+  - archs:           [ armv6 ]
+    symbols:         [ _printf, _snprintf, _memset, _memcpy, _malloc, _free, _strcmp, _strncmp, _strstr, _strchr, _strlen, _atof, _strtol, _rand, _srand, _time, _sleep, _exit, _dlopen, _dlsym, ___stack_chk_fail, ___stack_chk_guard, dyld_stub_binder, _atoi, _atol, _fclose, _fopen, _fwrite, _rename, _strncpy, _unlink ]
+...

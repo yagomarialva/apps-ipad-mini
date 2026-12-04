@@ -1,0 +1,33 @@
+#import <Foundation/Foundation.h>
+#import <UIKit/UIKit.h>
+
+extern NSString *SafeStr(id obj);
+extern NSString *SafeNumStr(id obj);
+extern NSArray *SafeArr(id obj);
+extern NSDictionary *SafeDict(id obj);
+extern UIColor *ColorFromHex(uint32_t hex);
+
+@interface ServerAPI : NSObject
+
++ (void)requestJSON:(NSString *)urlString
+             method:(NSString *)method
+               body:(id)bodyObj
+         completion:(void (^)(id json, NSError *error))completion;
+
++ (void)loadImage:(NSString *)urlString
+       completion:(void (^)(UIImage *image))completion;
+
++ (void)showAlertOn:(UIViewController *)vc
+              title:(NSString *)title
+            message:(NSString *)message;
+
++ (void)styleNavBar:(UINavigationController *)nav
+           barColor:(UIColor *)barColor
+          tintColor:(UIColor *)tintColor
+         titleColor:(UIColor *)titleColor;
+
++ (UILabel *)makeBadgeWithText:(NSString *)text
+                     bgColor:(UIColor *)bg
+                   textColor:(UIColor *)fg;
+
+@end
