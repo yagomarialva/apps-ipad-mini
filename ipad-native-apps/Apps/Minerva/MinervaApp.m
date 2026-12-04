@@ -1,8 +1,11 @@
+#ifndef SERVER_HOST
+#define SERVER_HOST "127.0.0.1"
+#endif
 #import <UIKit/UIKit.h>
 #import "ServerAPI.h"
 
-static NSString * const kMinervaBase = @"http://192.168.1.20:3004";
-static NSString * const kImgProxy    = @"http://192.168.1.20:9101/api/img?url=";
+static NSString * const kMinervaBase = @"http://" SERVER_HOST ":3004";
+static NSString * const kImgProxy    = @"http://" SERVER_HOST ":9101/api/img?url=";
 static inline UIColor *MinervaPaper(void)  { return ColorFromHex(0xF6F4EE); }
 static inline UIColor *MinervaNavy(void)   { return ColorFromHex(0x232F3E); }
 static inline UIColor *MinervaAccent(void) { return ColorFromHex(0x007185); }

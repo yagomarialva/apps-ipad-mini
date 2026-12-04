@@ -21,7 +21,7 @@
     self.mode = info[@"PRAppMode"] ?: @"read";
     self.theme = info[@"PRDefaultTheme"] ?: @"sepia";
     NSString *savedHost = [[NSUserDefaults standardUserDefaults] stringForKey:@"pr_proxy_host"];
-    self.proxyHost = savedHost.length > 0 ? savedHost : (info[@"PRDefaultProxyHost"] ?: @"192.168.1.13:8088");
+    self.proxyHost = savedHost.length > 0 ? savedHost : (info[@"PRDefaultProxyHost"] ?: @"YOUR_SERVER_IP:8088");
 
     [self setupNavBar];
 

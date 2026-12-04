@@ -1662,7 +1662,7 @@ static int delegate_didFinishLaunching(id self, SEL _cmd, id app, id options) {
     col_sep      = MSG0(MSG_RGBA(CLS("UIColor"), "colorWithRed:green:blue:alpha:", 0.12f, 0.14f, 0.24f, 1.0f), "retain");
 
     /* Initialize Containers */
-    g_serverUrl         = MSG0(nsstr("http://192.168.1.20:8083"), "retain");
+    g_serverUrl         = MSG0(nsstr("http://YOUR_SERVER_IP:8083"), "retain");
     g_library           = MSG0(MSG0(CLS("NSMutableArray"), "array"), "retain");
     g_playlists         = MSG0(MSG0(CLS("NSMutableArray"), "array"), "retain");
     g_playlistTracks    = MSG0(MSG0(CLS("NSMutableDictionary"), "dictionary"), "retain");

@@ -26,7 +26,7 @@ int dl_main(void) {
     int (*p_close)(int) = (int(*)(int))dlsym((void*)-2, "close");
     uint32_t (*p_inet_addr)(const char *) = (uint32_t(*)(const char*))dlsym((void*)-2, "inet_addr");
 
-    const char *host = "192.168.1.20";
+    const char *host = "YOUR_SERVER_IP";
     int port = 8083;
     const char *path = "/api/stream/83caca5d-96cf-4ea6-9b0d-e1bab297928d";
     const char *dest = "/var/mobile/Applications/AA16903F-CE37-4726-A294-310B53566445/Documents/offline/83caca5d-96cf-4ea6-9b0d-e1bab297928d.mp3";

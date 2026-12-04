@@ -3,7 +3,7 @@ set -e
 
 DIR="/Users/yagobentes/.gemini/antigravity/scratch/ipad-mini-resurrection/NativeWebApps"
 SDK="/Users/yagobentes/theos/sdks/iPhoneOS10.3.sdk"
-MAC_IP="192.168.1.20"
+MAC_IP="YOUR_SERVER_IP"
 PROXY_HOST="${MAC_IP}:8088"
 CC="DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun clang"
 

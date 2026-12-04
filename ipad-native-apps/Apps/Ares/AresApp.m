@@ -1,8 +1,11 @@
+#ifndef SERVER_HOST
+#define SERVER_HOST "127.0.0.1"
+#endif
 #import <UIKit/UIKit.h>
 #import <AVFoundation/AVFoundation.h>
 #import "ServerAPI.h"
 
-static NSString * const kAresBase = @"http://192.168.1.20:6883";
+static NSString * const kAresBase = @"http://" SERVER_HOST ":6883";
 static inline UIColor *SpotifyGreen(void) { return ColorFromHex(0xFF127C); } // Ares Neon Pink/Magenta
 static inline UIColor *AresCyan(void)     { return ColorFromHex(0x00BFFF); } // Ares Neon Cyan
 static inline UIColor *SpotifyDark(void)  { return ColorFromHex(0x0B0C14); } // Ares --bg-base

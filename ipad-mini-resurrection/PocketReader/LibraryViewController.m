@@ -226,7 +226,7 @@
     if (!isDirectBook) {
         // Send-to-Kindle via Homelab Readability Proxy!
         NSString *enc = [urlStr stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]];
-        fetchURL = [NSString stringWithFormat:@"http://192.168.1.20:8088/read?url=%@&theme=sepia", enc];
+        fetchURL = [NSString stringWithFormat:@"http://YOUR_SERVER_IP:8088/read?url=%@&theme=sepia", enc];
         if (!outName) outName = [NSString stringWithFormat:@"Artigo_%ld.html", (long)[[NSDate date] timeIntervalSince1970]];
     } else if (!outName) {
         outName = [urlStr lastPathComponent];

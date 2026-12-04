@@ -1,7 +1,10 @@
+#ifndef SERVER_HOST
+#define SERVER_HOST "127.0.0.1"
+#endif
 #import <UIKit/UIKit.h>
 #import "ServerAPI.h"
 
-static NSString * const kHestiaBase = @"http://192.168.1.20:8002";
+static NSString * const kHestiaBase = @"http://" SERVER_HOST ":8002";
 static inline UIColor *HestiaTeal(void) { return ColorFromHex(0xFF6B6B); } // Vibrant Coral/Pink primary
 static inline UIColor *HestiaBg(void)   { return ColorFromHex(0xFCF9F2); } // Warm off-white
 

@@ -1357,7 +1357,7 @@ static void delegate_bgDownloadTrack(id self, SEL _cmd, id itemObj) {
         const char *tmpPath = cstr_from(tmpDest);
         const char *finalPath = cstr_from(dest);
 
-        char host[128] = "192.168.1.20";
+        char host[128] = "YOUR_SERVER_IP";
         int port = 8083;
         char path[512];
         snprintf(path, sizeof(path), "/api/stream/%s", tid);
@@ -2604,7 +2604,7 @@ static int delegate_didFinishLaunching(id self, SEL _cmd, id app, id options) {
     col_sep      = MSG0(MSG_RGBA(CLS("UIColor"), "colorWithRed:green:blue:alpha:", 0.12f, 0.14f, 0.24f, 1.0f), "retain");
 
     /* Initialize Containers */
-    g_serverUrl         = MSG0(nsstr("http://192.168.1.20:8083"), "retain");
+    g_serverUrl         = MSG0(nsstr("http://YOUR_SERVER_IP:8083"), "retain");
     g_library           = MSG0(MSG0(CLS("NSMutableArray"), "array"), "retain");
     g_playlists         = MSG0(MSG0(CLS("NSMutableArray"), "array"), "retain");
     g_playlistTracks    = MSG0(MSG0(CLS("NSMutableDictionary"), "dictionary"), "retain");

@@ -67,7 +67,7 @@ brew install libimobiledevice ideviceinstaller ldid
 - Ter o **Xcode** (ou Command Line Tools) e o SDK `iPhoneOS10.3.sdk` (ex.: em `~/theos/sdks/iPhoneOS10.3.sdk`).
 - O iPad/iPod deve estar com **Jailbreak** (ex.: EverPwnage) e conectado via cabo USB.
 
-### 2. Serviços auxiliares no Servidor (`192.168.1.20`)
+### 2. Serviços auxiliares no Servidor (`YOUR_SERVER_IP`)
 Além dos containers Docker (`Hestia`, `Minerva`, `Ares`, `CineVault`, `Mr. Scrapper`), os apps `ServerMonitor`, `Dioniso` e o proxy de capas do `Minerva` utilizam dois serviços leves em Python no servidor:
 - **Telemetria (`:9100`)**: `~/server-monitor-api/monitor_server.py`
 - **Mídia HD & Proxy de Imagens (`:9101`)**: `~/jellyfin-ipad-api/media_server.py`
@@ -83,5 +83,5 @@ chmod +x install_wizard.sh
 O wizard detecta automaticamente o modelo e a versão do iOS na USB, valida a compatibilidade e permite:
 1. Instalar **todos** os apps compatíveis de uma vez;
 2. Instalar apenas um app específico;
-3. Trocar o IP do servidor (`192.168.1.20`) nos códigos-fonte antes de compilar;
+3. Trocar o IP do servidor (`YOUR_SERVER_IP`) nos códigos-fonte antes de compilar;
 4. Listar os apps já instalados no dispositivo.

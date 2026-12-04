@@ -1,7 +1,10 @@
+#ifndef SERVER_HOST
+#define SERVER_HOST "127.0.0.1"
+#endif
 #import <UIKit/UIKit.h>
 #import "ServerAPI.h"
 
-static NSString * const kCineBase = @"http://192.168.1.20:3011";
+static NSString * const kCineBase = @"http://" SERVER_HOST ":3011";
 static inline UIColor *NetflixRed(void)   { return ColorFromHex(0xE50914); } // CineVault --accent-primary
 static inline UIColor *CinemaDark(void)   { return ColorFromHex(0x0A0A0F); } // CineVault --bg-primary
 static inline UIColor *CinemaCard(void)   { return ColorFromHex(0x1A1A2E); } // CineVault --bg-card

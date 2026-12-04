@@ -1,8 +1,11 @@
+#ifndef SERVER_HOST
+#define SERVER_HOST "127.0.0.1"
+#endif
 #import <UIKit/UIKit.h>
 #import <MediaPlayer/MediaPlayer.h>
 #import "ServerAPI.h"
 
-static NSString * const kMediaBase = @"http://192.168.1.20:9101";
+static NSString * const kMediaBase = @"http://" SERVER_HOST ":9101";
 static inline UIColor *NetflixRed(void)  { return ColorFromHex(0xE50914); }
 static inline UIColor *NetflixDark(void) { return ColorFromHex(0x141414); }
 static inline UIColor *NetflixCard(void) { return ColorFromHex(0x1F1F1F); }

@@ -6,6 +6,13 @@ NATIVE_DIR="$REPO_DIR/ipad-native-apps"
 SDK="${IOS_SDK:-/Users/yagobentes/theos/sdks/iPhoneOS10.3.sdk}"
 CC="DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun clang"
 
+if [ -f "$REPO_DIR/.env" ]; then
+  set -a; source "$REPO_DIR/.env"; set +a
+elif [ -f "$REPO_DIR/.env.example" ]; then
+  set -a; source "$REPO_DIR/.env.example"; set +a
+fi
+SERVER_HOST="${SERVER_HOST:-127.0.0.1}"
+
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
@@ -96,6 +103,7 @@ install_native_app() {
     local base
     base="$(basename "$f" .m)"
     eval $CC -arch armv7 -isysroot "$SDK" -miphoneos-version-min=8.4 -Xclang -fobjc-arc -O2 \
+      -DSERVER_HOST="\\\"${SERVER_HOST}\\\"" \
       -I"$NATIVE_DIR/Shared" -c "$f" -o "$NATIVE_DIR/build/$NAME/${base}.o"
   done
 
@@ -167,7 +175,7 @@ while true; do
   if [ "$COMPAT_MODE" = "ios8_armv7" ]; then
     echo "  1) Instalar TODOS os 7 apps nativos do Homelab no iPad"
     echo "  2) Instalar apenas um app específico"
-    echo "  3) Alterar IP do servidor nos códigos (atual: 192.168.1.20)"
+    echo "  3) Alterar IP do servidor no .env (atual: $SERVER_HOST)"
     echo "  4) Listar apps instalados no dispositivo"
   else
     echo "  1) Ver instruções de build para iPod touch 2G (ipod-touch-2g-mars)"
@@ -209,10 +217,12 @@ while true; do
       fi
       ;;
     3)
-      read -r -p "Novo IP do servidor (ex: 192.168.1.20): " NEW_IP
+      read -r -p "Novo IP do servidor: " NEW_IP
       if [ -n "$NEW_IP" ]; then
-        grep -rl "192\.168\.1\.20" "$NATIVE_DIR/Apps" | xargs sed -i '' "s/192\.168\.1\.20/$NEW_IP/g"
-        echo -e "${GREEN}IP atualizado para $NEW_IP nos códigos-fonte.${NC}"
+        if [ ! -f "$REPO_DIR/.env" ]; then cp "$REPO_DIR/.env.example" "$REPO_DIR/.env"; fi
+        sed -i '' "s/^SERVER_HOST=.*/SERVER_HOST=$NEW_IP/" "$REPO_DIR/.env"
+        SERVER_HOST="$NEW_IP"
+        echo -e "${GREEN}SERVER_HOST atualizado para $NEW_IP no arquivo .env.${NC}"
       fi
       ;;
     4)

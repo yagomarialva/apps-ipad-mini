@@ -1,8 +1,11 @@
+#ifndef SERVER_HOST
+#define SERVER_HOST "127.0.0.1"
+#endif
 #import <UIKit/UIKit.h>
 #import <MediaPlayer/MediaPlayer.h>
 #import "ServerAPI.h"
 
-static NSString * const kScrapperBase = @"http://192.168.1.20:8010";
+static NSString * const kScrapperBase = @"http://" SERVER_HOST ":8010";
 static inline UIColor *YTRed(void)   { return ColorFromHex(0x7C3AED); } // Mr. Scrapper Violet
 static inline UIColor *ScrapBlue(void){ return ColorFromHex(0x2563EB); } // Mr. Scrapper Blue
 static inline UIColor *YTGray(void)  { return ColorFromHex(0x0A0A0F); } // Mr. Scrapper --bg-primary

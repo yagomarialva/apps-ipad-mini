@@ -1,7 +1,10 @@
+#ifndef SERVER_HOST
+#define SERVER_HOST "127.0.0.1"
+#endif
 #import <UIKit/UIKit.h>
 #import "ServerAPI.h"
 
-static NSString * const kMonitorURL = @"http://192.168.1.20:9100/api/stats";
+static NSString * const kMonitorURL = @"http://" SERVER_HOST ":9100/api/stats";
 static inline UIColor *MonDark(void)   { return ColorFromHex(0x0F172A); }
 static inline UIColor *MonCard(void)   { return ColorFromHex(0x1E293B); }
 static inline UIColor *MonCyan(void)   { return ColorFromHex(0x06B6D4); }
@@ -208,7 +211,7 @@ static UIColor *ColorForPct(double pct) {
     NSArray *la = SafeArr(d[@"load_avg"]);
     NSString *laStr = la.count >= 3 ? [NSString stringWithFormat:@"%@ / %@ / %@", la[0], la[1], la[2]] : @"-";
     NSString *temp = d[@"temp_c"] && d[@"temp_c"] != [NSNull null] ? [NSString stringWithFormat:@"%@°C", d[@"temp_c"]] : @"--";
-    self.hostLbl.text = [NSString stringWithFormat:@"%@  (192.168.1.20)", SafeStr(d[@"hostname"])];
+    self.hostLbl.text = [NSString stringWithFormat:@"%@  (" SERVER_HOST ")", SafeStr(d[@"hostname"])];
     self.metaLbl.text = [NSString stringWithFormat:@"Uptime: %@   •   Load: %@   •   Temp: %@", SafeStr(d[@"uptime"]), laStr, temp];
 
     double cpu = [d[@"cpu_percent"] doubleValue];
