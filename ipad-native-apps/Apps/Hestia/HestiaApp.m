@@ -430,7 +430,8 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
 @property (nonatomic, strong) UIImage *selectedImage;
 @property (nonatomic, strong) UITextField *nomeField;
 @property (nonatomic, strong) UITextField *marcaField;
-@property (nonatomic, strong) UITextField *tipoField;
+@property (nonatomic, strong) UIButton *tipoBtn;
+@property (nonatomic, copy) NSString *selectedTipo;
 @property (nonatomic, strong) UITextField *descField;
 @property (nonatomic, strong) UITextField *precoField;
 @end
@@ -493,9 +494,24 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
         return tf;
     };
 
+    self.selectedTipo = @"mercearia";
     self.nomeField  = makeField(208, @"Nome do produto (obrigatório)");
     self.marcaField = makeField(264, @"Marca (opcional)");
-    self.tipoField  = makeField(320, @"Setor / Tipo (ex: mercearia, hortifruti)");
+
+    self.tipoBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    self.tipoBtn.frame = CGRectMake(24, 320, w - 48, 46);
+    self.tipoBtn.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    self.tipoBtn.backgroundColor = [UIColor whiteColor];
+    self.tipoBtn.layer.cornerRadius = 12;
+    self.tipoBtn.layer.borderWidth = 1.0;
+    self.tipoBtn.layer.borderColor = HestiaBorder().CGColor;
+    self.tipoBtn.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+    self.tipoBtn.contentEdgeInsets = UIEdgeInsetsMake(0, 14, 0, 14);
+    self.tipoBtn.titleLabel.font = [UIFont systemFontOfSize:16];
+    [self.tipoBtn setTitleColor:HestiaInk() forState:UIControlStateNormal];
+    [self.tipoBtn addTarget:self action:@selector(pickSector) forControlEvents:UIControlEventTouchUpInside];
+    [scroll addSubview:self.tipoBtn];
+
     self.descField  = makeField(376, @"Descrição (opcional)");
     self.precoField = makeField(432, @"Preço (ex: 12.90)");
     self.precoField.keyboardType = UIKeyboardTypeDecimalPad;
@@ -503,7 +519,8 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
     if (self.existingProduct) {
         self.nomeField.text  = SafeStr(self.existingProduct[@"nome"]);
         self.marcaField.text = SafeStr(self.existingProduct[@"marca"]);
-        self.tipoField.text  = SafeStr(self.existingProduct[@"tipo"]);
+        NSString *t = SafeStr(self.existingProduct[@"tipo"]);
+        if (t.length > 0) self.selectedTipo = t;
         self.descField.text  = SafeStr(self.existingProduct[@"descricao"]);
         self.precoField.text = SafeNumStr(self.existingProduct[@"preco"]);
         NSString *foto = SafeStr(self.existingProduct[@"foto"]);
@@ -514,6 +531,7 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
             }];
         }
     }
+    [self updateSectorButtonTitle];
 
     UIButton *saveBtn = [UIButton buttonWithType:UIButtonTypeSystem];
     saveBtn.frame = CGRectMake(24, 496, w - 48, 50);
@@ -560,6 +578,44 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
     [picker dismissViewControllerAnimated:YES completion:nil];
 }
 
+- (NSArray *)sectorOptions {
+    return @[
+        @[@"hortifruti", @"Hortifruti"],
+        @[@"mercearia",  @"Mercearia"],
+        @[@"limpeza",    @"Limpeza"],
+        @[@"congelados", @"Congelados"],
+        @[@"padaria",    @"Padaria"],
+        @[@"bebidas",    @"Bebidas"],
+        @[@"higiene",    @"Higiene Pessoal"],
+        @[@"laticinios", @"Laticínios"],
+        @[@"carnes",     @"Carnes"],
+        @[@"outros",     @"Outros"]
+    ];
+}
+
+- (void)updateSectorButtonTitle {
+    NSString *label = self.selectedTipo;
+    for (NSArray *opt in [self sectorOptions]) {
+        if ([opt[0] isEqualToString:self.selectedTipo]) { label = opt[1]; break; }
+    }
+    [self.tipoBtn setTitle:[NSString stringWithFormat:@"Setor: %@  ▾", label] forState:UIControlStateNormal];
+}
+
+- (void)pickSector {
+    [self.view endEditing:YES];
+    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"Escolha o Setor" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    for (NSArray *opt in [self sectorOptions]) {
+        [sheet addAction:[UIAlertAction actionWithTitle:opt[1] style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+            self.selectedTipo = opt[0];
+            [self updateSectorButtonTitle];
+        }]];
+    }
+    [sheet addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
+    sheet.popoverPresentationController.sourceView = self.tipoBtn;
+    sheet.popoverPresentationController.sourceRect = self.tipoBtn.bounds;
+    [self presentViewController:sheet animated:YES completion:nil];
+}
+
 - (void)saveProduct {
     [self.view endEditing:YES];
     NSString *nome = self.nomeField.text;
@@ -571,7 +627,7 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
     NSDictionary *fields = @{
         @"nome": nome,
         @"marca": self.marcaField.text ?: @"",
-        @"tipo": self.tipoField.text.length > 0 ? self.tipoField.text : @"mercearia",
+        @"tipo": self.selectedTipo.length > 0 ? self.selectedTipo : @"mercearia",
         @"descricao": self.descField.text ?: @"",
         @"preco": [NSString stringWithFormat:@"%.2f", preco]
     };
