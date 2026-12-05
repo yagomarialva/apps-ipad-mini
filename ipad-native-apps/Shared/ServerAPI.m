@@ -109,6 +109,50 @@ UIColor *ColorFromHex(uint32_t hex) {
     [task resume];
 }
 
++ (void)postMultipart:(NSString *)urlString
+               fields:(NSDictionary<NSString *, NSString *> *)fields
+           completion:(void (^)(id json, NSError *error))completion {
+    NSURL *url = [NSURL URLWithString:urlString];
+    if (!url) {
+        NSError *err = [NSError errorWithDomain:@"ServerAPI" code:-1 userInfo:@{NSLocalizedDescriptionKey: @"URL inválida"}];
+        if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, err); });
+        return;
+    }
+    NSString *boundary = @"----HestiaBoundary7f284dd7";
+    NSMutableData *body = [NSMutableData data];
+    for (NSString *key in fields) {
+        NSString *val = fields[key] ?: @"";
+        [body appendData:[[NSString stringWithFormat:@"--%@\r\n", boundary] dataUsingEncoding:NSUTF8StringEncoding]];
+        [body appendData:[[NSString stringWithFormat:@"Content-Disposition: form-data; name=\"%@\"\r\n\r\n%@\r\n", key, val] dataUsingEncoding:NSUTF8StringEncoding]];
+    }
+    [body appendData:[[NSString stringWithFormat:@"--%@--\r\n", boundary] dataUsingEncoding:NSUTF8StringEncoding]];
+
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url];
+    req.HTTPMethod = @"POST";
+    req.HTTPBody = body;
+    [req setValue:[NSString stringWithFormat:@"multipart/form-data; boundary=%@", boundary] forHTTPHeaderField:@"Content-Type"];
+    [req setValue:@"application/json" forHTTPHeaderField:@"Accept"];
+
+    NSURLSessionDataTask *task = [[self sharedSession] dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        if (error) {
+            if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, error); });
+            return;
+        }
+        NSHTTPURLResponse *httpResp = (NSHTTPURLResponse *)response;
+        NSInteger code = httpResp ? httpResp.statusCode : 200;
+        if (code >= 400) {
+            NSString *bodyStr = data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : @"";
+            NSString *msg = [NSString stringWithFormat:@"HTTP %ld: %@", (long)code, bodyStr.length > 200 ? [bodyStr substringToIndex:200] : bodyStr];
+            NSError *httpErr = [NSError errorWithDomain:@"ServerAPI" code:code userInfo:@{NSLocalizedDescriptionKey: msg}];
+            if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, httpErr); });
+            return;
+        }
+        id json = (data && data.length > 0) ? [NSJSONSerialization JSONObjectWithData:data options:NSJSONReadingAllowFragments error:nil] : @{};
+        if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(json ?: @{}, nil); });
+    }];
+    [task resume];
+}
+
 + (void)loadImage:(NSString *)urlString completion:(void (^)(UIImage *image))completion {
     if (!urlString || urlString.length == 0) {
         if (completion) completion(nil);

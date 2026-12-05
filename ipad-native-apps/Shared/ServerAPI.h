@@ -14,6 +14,10 @@ extern UIColor *ColorFromHex(uint32_t hex);
                body:(id)bodyObj
          completion:(void (^)(id json, NSError *error))completion;
 
++ (void)postMultipart:(NSString *)urlString
+               fields:(NSDictionary<NSString *, NSString *> *)fields
+           completion:(void (^)(id json, NSError *error))completion;
+
 + (void)loadImage:(NSString *)urlString
        completion:(void (^)(UIImage *image))completion;
 

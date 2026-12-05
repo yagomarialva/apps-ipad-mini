@@ -133,20 +133,74 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
 }
 
 - (void)addItem {
-    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"Novo Item" message:@"Adicionar item à lista" preferredStyle:UIAlertControllerStyleAlert];
+    [ServerAPI requestJSON:[NSString stringWithFormat:@"%@/api/v1/products", kHestiaBase] method:@"GET" body:nil completion:^(id json, NSError *error) {
+        if (error) {
+            [ServerAPI showAlertOn:self title:@"Erro" message:error.localizedDescription];
+            return;
+        }
+        NSArray *prods = SafeArr(json);
+        UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"Adicionar Item" message:@"Escolha um produto cadastrado ou crie um novo:" preferredStyle:UIAlertControllerStyleActionSheet];
+        [sheet addAction:[UIAlertAction actionWithTitle:@"+ Criar Novo Produto e Adicionar" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+            [self createAndAddProduct];
+        }]];
+        NSInteger limit = MIN((NSInteger)prods.count, 12);
+        for (NSInteger i = 0; i < limit; i++) {
+            NSDictionary *p = SafeDict(prods[i]);
+            NSString *label = [NSString stringWithFormat:@"%@ (%@)", SafeStr(p[@"nome"]), SafeStr(p[@"tipo"])];
+            [sheet addAction:[UIAlertAction actionWithTitle:label style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+                [self promptQtyAndAddProductId:p[@"id"] name:SafeStr(p[@"nome"])];
+            }]];
+        }
+        [sheet addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
+        sheet.popoverPresentationController.barButtonItem = self.navigationItem.rightBarButtonItem;
+        [self presentViewController:sheet animated:YES completion:nil];
+    }];
+}
+
+- (void)createAndAddProduct {
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"Novo Produto" message:@"Criar produto e adicionar à lista" preferredStyle:UIAlertControllerStyleAlert];
     [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = @"Nome (ex: Café Especial)"; }];
-    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = @"Quantidade (ex: 2)"; tf.keyboardType = UIKeyboardTypeDecimalPad; }];
-    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = @"Unidade (ex: un, kg, pct)"; }];
+    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = @"Marca (opcional)"; }];
+    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = @"Quantidade (ex: 1)"; tf.keyboardType = UIKeyboardTypeDecimalPad; }];
+    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = @"Unidade (ex: un, pct, kg)"; }];
     [ac addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
-    [ac addAction:[UIAlertAction actionWithTitle:@"Adicionar" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-        NSString *name = ac.textFields[0].text;
-        if (name.length == 0) return;
-        double qty = [ac.textFields[1].text doubleValue];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Criar e Adicionar" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        NSString *nome = ac.textFields[0].text;
+        if (nome.length == 0) return;
+        NSString *marca = ac.textFields[1].text ?: @"";
+        double qty = [ac.textFields[2].text doubleValue];
         if (qty <= 0) qty = 1.0;
-        NSString *unit = ac.textFields[2].text.length > 0 ? ac.textFields[2].text : @"un";
+        NSString *unit = ac.textFields[3].text.length > 0 ? ac.textFields[3].text : @"un";
+
+        [ServerAPI postMultipart:[NSString stringWithFormat:@"%@/api/v1/products", kHestiaBase]
+                          fields:@{@"nome": nome, @"marca": marca, @"tipo": @"mercearia", @"preco": @"0"}
+                      completion:^(id json, NSError *error) {
+            if (error) { [ServerAPI showAlertOn:self title:@"Erro ao Criar Produto" message:error.localizedDescription]; return; }
+            id pid = SafeDict(json)[@"id"];
+            if (!pid) { [ServerAPI showAlertOn:self title:@"Erro" message:@"Produto criado sem ID."]; return; }
+            NSString *lid = SafeNumStr(self.listData[@"id"]);
+            NSString *url = [NSString stringWithFormat:@"%@/api/v1/shopping-lists/%@/items", kHestiaBase, lid];
+            [ServerAPI requestJSON:url method:@"POST" body:@{@"product_id": pid, @"quantity": @(qty), @"unit": unit} completion:^(id j2, NSError *e2) {
+                if (e2) [ServerAPI showAlertOn:self title:@"Erro ao Adicionar" message:e2.localizedDescription];
+                else [self reloadList];
+            }];
+        }];
+    }]];
+    [self presentViewController:ac animated:YES completion:nil];
+}
+
+- (void)promptQtyAndAddProductId:(id)pid name:(NSString *)name {
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:name message:@"Quantidade e unidade" preferredStyle:UIAlertControllerStyleAlert];
+    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.text = @"1"; tf.keyboardType = UIKeyboardTypeDecimalPad; }];
+    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.text = @"un"; }];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Adicionar" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        double qty = [ac.textFields[0].text doubleValue];
+        if (qty <= 0) qty = 1.0;
+        NSString *unit = ac.textFields[1].text.length > 0 ? ac.textFields[1].text : @"un";
         NSString *lid = SafeNumStr(self.listData[@"id"]);
         NSString *url = [NSString stringWithFormat:@"%@/api/v1/shopping-lists/%@/items", kHestiaBase, lid];
-        [ServerAPI requestJSON:url method:@"POST" body:@{@"name": name, @"quantity": @(qty), @"unit": unit, @"sector": @"mercearia"} completion:^(id json, NSError *error) {
+        [ServerAPI requestJSON:url method:@"POST" body:@{@"product_id": pid, @"quantity": @(qty), @"unit": unit} completion:^(id json, NSError *error) {
             if (error) [ServerAPI showAlertOn:self title:@"Erro" message:error.localizedDescription];
             else [self reloadList];
         }];
@@ -161,10 +215,11 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
     if (!cell) cell = [[HestiaCardCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"HItemCell"];
     NSDictionary *item = SafeDict(self.items[indexPath.row]);
     BOOL done = [item[@"is_purchased"] boolValue];
-    NSString *name = SafeStr(item[@"name"]);
+    NSDictionary *prod = SafeDict(item[@"product"]);
+    NSString *name = SafeStr(item[@"name"]).length > 0 ? SafeStr(item[@"name"]) : SafeStr(prod[@"nome"]);
     NSString *qty = SafeNumStr(item[@"quantity"]);
     NSString *unit = SafeStr(item[@"unit"]);
-    NSString *sector = SafeStr(item[@"sector"]);
+    NSString *sector = SafeStr(item[@"sector"]).length > 0 ? SafeStr(item[@"sector"]) : SafeStr(prod[@"tipo"]);
 
     cell.progressBar.hidden = YES;
     if (done) {
@@ -281,7 +336,7 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
     [ac addAction:[UIAlertAction actionWithTitle:@"Gerar" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
         NSString *p = ac.textFields[0].text;
         if (p.length == 0) return;
-        [ServerAPI requestJSON:[NSString stringWithFormat:@"%@/api/v1/ai/generate-list", kHestiaBase] method:@"POST" body:@{@"prompt": p} completion:^(id json, NSError *error) {
+        [ServerAPI requestJSON:[NSString stringWithFormat:@"%@/api/v1/ai/generate-list", kHestiaBase] method:@"POST" body:@{@"theme": p, @"people_count": @(2)} completion:^(id json, NSError *error) {
             if (error) [ServerAPI showAlertOn:self title:@"Erro IA" message:error.localizedDescription];
             else { [ServerAPI showAlertOn:self title:@"Hestia IA" message:@"Sugestão gerada com sucesso!"]; [self loadLists]; }
         }];
@@ -393,13 +448,13 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
         NSString *nome = ac.textFields[0].text;
         if (nome.length == 0) return;
         double preco = [ac.textFields[3].text doubleValue];
-        NSDictionary *body = @{
+        NSDictionary *fields = @{
             @"nome": nome,
             @"marca": ac.textFields[1].text ?: @"",
-            @"tipo": ac.textFields[2].text.length > 0 ? ac.textFields[2].text : @"Geral",
-            @"preco": @(preco)
+            @"tipo": ac.textFields[2].text.length > 0 ? ac.textFields[2].text : @"mercearia",
+            @"preco": [NSString stringWithFormat:@"%.2f", preco]
         };
-        [ServerAPI requestJSON:[NSString stringWithFormat:@"%@/api/v1/products", kHestiaBase] method:@"POST" body:body completion:^(id json, NSError *error) {
+        [ServerAPI postMultipart:[NSString stringWithFormat:@"%@/api/v1/products", kHestiaBase] fields:fields completion:^(id json, NSError *error) {
             if (error) [ServerAPI showAlertOn:self title:@"Erro" message:error.localizedDescription];
             else [self loadProducts];
         }];
@@ -566,7 +621,7 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
     [ac addAction:[UIAlertAction actionWithTitle:@"Gerar" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         NSString *prompt = ac.textFields[0].text;
         if (prompt.length == 0) return;
-        [ServerAPI requestJSON:[NSString stringWithFormat:@"%@/api/v1/ai/generate-list", kHestiaBase] method:@"POST" body:@{@"prompt": prompt} completion:^(id json, NSError *error) {
+        [ServerAPI requestJSON:[NSString stringWithFormat:@"%@/api/v1/ai/generate-list", kHestiaBase] method:@"POST" body:@{@"theme": prompt, @"people_count": @(2)} completion:^(id json, NSError *error) {
             if (error) [ServerAPI showAlertOn:self title:@"Erro IA" message:error.localizedDescription];
             else [ServerAPI showAlertOn:self title:@"Lista Gerada" message:[json description]];
         }];
