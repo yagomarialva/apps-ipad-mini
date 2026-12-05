@@ -341,11 +341,14 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
 - (void)quickAI {
     UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"Hestia IA" message:@"Descreva o que deseja preparar ou comprar:" preferredStyle:UIAlertControllerStyleAlert];
     [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = @"Ex: Café da manhã saudável"; }];
+    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = @"Nº de pessoas (ex: 2)"; tf.keyboardType = UIKeyboardTypeNumberPad; }];
     [ac addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
     [ac addAction:[UIAlertAction actionWithTitle:@"Gerar" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
         NSString *p = ac.textFields[0].text;
         if (p.length == 0) return;
-        [ServerAPI requestJSON:[NSString stringWithFormat:@"%@/api/v1/ai/generate-list", kHestiaBase] method:@"POST" body:@{@"theme": p, @"people_count": @(2)} completion:^(id json, NSError *error) {
+        NSInteger ppl = [ac.textFields[1].text integerValue];
+        if (ppl <= 0) ppl = 1;
+        [ServerAPI requestJSON:[NSString stringWithFormat:@"%@/api/v1/ai/generate-list", kHestiaBase] method:@"POST" body:@{@"theme": p, @"people_count": @(ppl)} completion:^(id json, NSError *error) {
             if (error) [ServerAPI showAlertOn:self title:@"Erro IA" message:error.localizedDescription];
             else { [ServerAPI showAlertOn:self title:@"Hestia IA" message:@"Sugestão gerada com sucesso!"]; [self loadLists]; }
         }];
@@ -428,6 +431,7 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
 @property (nonatomic, strong) UITextField *nomeField;
 @property (nonatomic, strong) UITextField *marcaField;
 @property (nonatomic, strong) UITextField *tipoField;
+@property (nonatomic, strong) UITextField *descField;
 @property (nonatomic, strong) UITextField *precoField;
 @end
 
@@ -492,13 +496,15 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
     self.nomeField  = makeField(208, @"Nome do produto (obrigatório)");
     self.marcaField = makeField(264, @"Marca (opcional)");
     self.tipoField  = makeField(320, @"Setor / Tipo (ex: mercearia, hortifruti)");
-    self.precoField = makeField(376, @"Preço (ex: 12.90)");
+    self.descField  = makeField(376, @"Descrição (opcional)");
+    self.precoField = makeField(432, @"Preço (ex: 12.90)");
     self.precoField.keyboardType = UIKeyboardTypeDecimalPad;
 
     if (self.existingProduct) {
         self.nomeField.text  = SafeStr(self.existingProduct[@"nome"]);
         self.marcaField.text = SafeStr(self.existingProduct[@"marca"]);
         self.tipoField.text  = SafeStr(self.existingProduct[@"tipo"]);
+        self.descField.text  = SafeStr(self.existingProduct[@"descricao"]);
         self.precoField.text = SafeNumStr(self.existingProduct[@"preco"]);
         NSString *foto = SafeStr(self.existingProduct[@"foto"]);
         if (foto.length > 0) {
@@ -510,7 +516,7 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
     }
 
     UIButton *saveBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-    saveBtn.frame = CGRectMake(24, 440, w - 48, 50);
+    saveBtn.frame = CGRectMake(24, 496, w - 48, 50);
     saveBtn.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     saveBtn.backgroundColor = HestiaCoral();
     saveBtn.layer.cornerRadius = 16;
@@ -520,7 +526,7 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
     [saveBtn addTarget:self action:@selector(saveProduct) forControlEvents:UIControlEventTouchUpInside];
     [scroll addSubview:saveBtn];
 
-    scroll.contentSize = CGSizeMake(w, 520);
+    scroll.contentSize = CGSizeMake(w, 576);
 }
 
 - (void)pickFromCamera {
@@ -566,6 +572,7 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
         @"nome": nome,
         @"marca": self.marcaField.text ?: @"",
         @"tipo": self.tipoField.text.length > 0 ? self.tipoField.text : @"mercearia",
+        @"descricao": self.descField.text ?: @"",
         @"preco": [NSString stringWithFormat:@"%.2f", preco]
     };
     NSData *imgData = self.selectedImage ? UIImageJPEGRepresentation(self.selectedImage, 0.8) : nil;
@@ -706,17 +713,42 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
 }
 
 - (void)addPantryItem {
-    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"Adicionar à Despensa" message:nil preferredStyle:UIAlertControllerStyleAlert];
-    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = @"Produto"; }];
-    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = @"Quantidade"; tf.keyboardType = UIKeyboardTypeDecimalPad; }];
+    [ServerAPI requestJSON:[NSString stringWithFormat:@"%@/api/v1/products", kHestiaBase] method:@"GET" body:nil completion:^(id json, NSError *error) {
+        if (error) { [ServerAPI showAlertOn:self title:@"Erro" message:error.localizedDescription]; return; }
+        NSArray *prods = SafeArr(json);
+        if (prods.count == 0) {
+            [ServerAPI showAlertOn:self title:@"Despensa" message:@"Cadastre um produto na aba Produtos primeiro."];
+            return;
+        }
+        UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"Adicionar à Despensa" message:@"Escolha o produto:" preferredStyle:UIAlertControllerStyleActionSheet];
+        NSInteger limit = MIN((NSInteger)prods.count, 15);
+        for (NSInteger i = 0; i < limit; i++) {
+            NSDictionary *p = SafeDict(prods[i]);
+            [sheet addAction:[UIAlertAction actionWithTitle:SafeStr(p[@"nome"]) style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+                [self promptPantryQtyForProduct:p];
+            }]];
+        }
+        [sheet addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
+        sheet.popoverPresentationController.barButtonItem = self.navigationItem.rightBarButtonItems.firstObject;
+        [self presentViewController:sheet animated:YES completion:nil];
+    }];
+}
+
+- (void)promptPantryQtyForProduct:(NSDictionary *)p {
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:SafeStr(p[@"nome"]) message:@"Quantidades na despensa" preferredStyle:UIAlertControllerStyleAlert];
+    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = @"Quantidade atual (ex: 1)"; tf.keyboardType = UIKeyboardTypeDecimalPad; }];
+    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = @"Quantidade ideal (ex: 2)"; tf.keyboardType = UIKeyboardTypeDecimalPad; }];
+    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = @"Unidade (ex: un, kg, pct)"; tf.text = @"un"; }];
     [ac addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
     [ac addAction:[UIAlertAction actionWithTitle:@"Salvar" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-        NSString *name = ac.textFields[0].text;
-        if (name.length == 0) return;
-        double qty = [ac.textFields[1].text doubleValue];
-        if (qty <= 0) qty = 1.0;
-        [ServerAPI requestJSON:[NSString stringWithFormat:@"%@/api/v1/pantry", kHestiaBase] method:@"POST" body:@{@"name": name, @"quantity": @(qty), @"unit": @"un", @"min_quantity": @(1.0)} completion:^(id json, NSError *error) {
-            if (!error) [self loadPantry];
+        double cur = [ac.textFields[0].text doubleValue];
+        double ideal = [ac.textFields[1].text doubleValue];
+        if (ideal <= 0) ideal = 1.0;
+        NSString *unit = ac.textFields[2].text.length > 0 ? ac.textFields[2].text : @"un";
+        NSDictionary *body = @{@"product_id": p[@"id"], @"current_quantity": @(cur), @"ideal_quantity": @(ideal), @"unit": unit};
+        [ServerAPI requestJSON:[NSString stringWithFormat:@"%@/api/v1/pantry", kHestiaBase] method:@"POST" body:body completion:^(id json, NSError *error) {
+            if (error) [ServerAPI showAlertOn:self title:@"Erro" message:error.localizedDescription];
+            else [self loadPantry];
         }];
     }]];
     [self presentViewController:ac animated:YES completion:nil];
@@ -735,12 +767,15 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
     HestiaCardCell *cell = [tableView dequeueReusableCellWithIdentifier:@"HPantryCell"];
     if (!cell) cell = [[HestiaCardCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"HPantryCell"];
     NSDictionary *item = SafeDict(self.pantryItems[indexPath.row]);
-    NSString *name = SafeStr(item[@"name"]);
+    NSDictionary *prod = SafeDict(item[@"product"]);
+    NSString *name = SafeStr(prod[@"nome"]).length > 0 ? SafeStr(prod[@"nome"]) : SafeStr(item[@"name"]);
     cell.accentBadge.backgroundColor = HestiaOrange();
     cell.badgeLabel.text = name.length > 0 ? [[name substringToIndex:1] uppercaseString] : @"D";
     cell.titleLbl.text = name;
-    cell.subLbl.text = @"Estoque em casa";
-    cell.pillLbl.text = [NSString stringWithFormat:@"%@ %@", SafeNumStr(item[@"quantity"]), SafeStr(item[@"unit"])];
+    NSString *cur = SafeNumStr(item[@"current_quantity"] ?: item[@"quantity"]);
+    NSString *ideal = SafeNumStr(item[@"ideal_quantity"] ?: @"1");
+    cell.subLbl.text = [NSString stringWithFormat:@"Ideal: %@ %@", ideal, SafeStr(item[@"unit"])];
+    cell.pillLbl.text = [NSString stringWithFormat:@"%@ %@", cur, SafeStr(item[@"unit"])];
     cell.pillLbl.backgroundColor = ColorFromHex(0xFEF3C7);
     cell.pillLbl.textColor = ColorFromHex(0xB45309);
     return cell;
@@ -757,7 +792,141 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
 
 @end
 
-#pragma mark - Recipes & AI
+#pragma mark - Recipe Form & Recipes
+
+@interface HestiaRecipeFormVC : UIViewController
+@property (nonatomic, copy) void (^onSaved)(void);
+@property (nonatomic, strong) UITextField *titleField;
+@property (nonatomic, strong) UITextField *descField;
+@property (nonatomic, strong) UITextField *timeField;
+@property (nonatomic, strong) UITextField *imgField;
+@property (nonatomic, strong) UITextField *srcField;
+@property (nonatomic, strong) UILabel *ingCountLbl;
+@property (nonatomic, strong) NSMutableArray *selectedIngredients;
+@property (nonatomic, strong) UITextView *instView;
+@end
+
+@implementation HestiaRecipeFormVC
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = HestiaBg();
+    self.title = @"Nova Receita";
+
+    CGFloat w = self.view.bounds.size.width;
+    UIScrollView *scroll = [[UIScrollView alloc] initWithFrame:self.view.bounds];
+    scroll.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    [self.view addSubview:scroll];
+
+    UITextField *(^makeField)(CGFloat, NSString *) = ^UITextField *(CGFloat y, NSString *ph) {
+        UITextField *tf = [[UITextField alloc] initWithFrame:CGRectMake(24, y, w - 48, 44)];
+        tf.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+        tf.backgroundColor = [UIColor whiteColor];
+        tf.layer.cornerRadius = 12;
+        tf.layer.borderWidth = 1.0;
+        tf.layer.borderColor = HestiaBorder().CGColor;
+        tf.leftView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 14, 44)];
+        tf.leftViewMode = UITextFieldViewModeAlways;
+        tf.placeholder = ph;
+        [scroll addSubview:tf];
+        return tf;
+    };
+
+    self.selectedIngredients = [NSMutableArray array];
+    self.titleField = makeField(20,  @"Título da receita (obrigatório)");
+    self.descField  = makeField(74,  @"Descrição curta");
+    self.timeField  = makeField(128, @"Tempo de preparo (ex: 30 min)");
+    self.imgField   = makeField(182, @"URL da imagem (opcional)");
+    self.srcField   = makeField(236, @"URL da fonte (opcional)");
+
+    UIButton *addIngBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    addIngBtn.frame = CGRectMake(24, 290, w - 48, 42);
+    addIngBtn.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    addIngBtn.backgroundColor = HestiaMint();
+    addIngBtn.layer.cornerRadius = 12;
+    addIngBtn.titleLabel.font = [UIFont boldSystemFontOfSize:14];
+    [addIngBtn setTitle:@"+ Adicionar Produto como Ingrediente" forState:UIControlStateNormal];
+    [addIngBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    [addIngBtn addTarget:self action:@selector(pickIngredient) forControlEvents:UIControlEventTouchUpInside];
+    [scroll addSubview:addIngBtn];
+
+    self.ingCountLbl = [[UILabel alloc] initWithFrame:CGRectMake(24, 336, w - 48, 18)];
+    self.ingCountLbl.font = [UIFont systemFontOfSize:12];
+    self.ingCountLbl.textColor = HestiaMuted();
+    self.ingCountLbl.text = @"Ingredientes selecionados: 0";
+    [scroll addSubview:self.ingCountLbl];
+
+    UILabel *instLbl = [[UILabel alloc] initWithFrame:CGRectMake(24, 344, w - 48, 20)];
+    instLbl.text = @"Modo de preparo:";
+    instLbl.font = [UIFont boldSystemFontOfSize:13];
+    instLbl.textColor = HestiaMuted();
+    [scroll addSubview:instLbl];
+
+    self.instView = [[UITextView alloc] initWithFrame:CGRectMake(24, 368, w - 48, 120)];
+    self.instView.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    self.instView.backgroundColor = [UIColor whiteColor];
+    self.instView.font = [UIFont systemFontOfSize:15];
+    self.instView.layer.cornerRadius = 12;
+    self.instView.layer.borderWidth = 1.0;
+    self.instView.layer.borderColor = HestiaBorder().CGColor;
+    [scroll addSubview:self.instView];
+
+    UIButton *saveBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    saveBtn.frame = CGRectMake(24, 504, w - 48, 50);
+    saveBtn.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    saveBtn.backgroundColor = HestiaCoral();
+    saveBtn.layer.cornerRadius = 16;
+    saveBtn.titleLabel.font = [UIFont boldSystemFontOfSize:16];
+    [saveBtn setTitle:@"Salvar Receita" forState:UIControlStateNormal];
+    [saveBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    [saveBtn addTarget:self action:@selector(saveRecipe) forControlEvents:UIControlEventTouchUpInside];
+    [scroll addSubview:saveBtn];
+
+    scroll.contentSize = CGSizeMake(w, 580);
+}
+
+- (void)pickIngredient {
+    [ServerAPI requestJSON:[NSString stringWithFormat:@"%@/api/v1/products", kHestiaBase] method:@"GET" body:nil completion:^(id json, NSError *error) {
+        if (error) { [ServerAPI showAlertOn:self title:@"Erro" message:error.localizedDescription]; return; }
+        NSArray *prods = SafeArr(json);
+        if (prods.count == 0) { [ServerAPI showAlertOn:self title:@"Ingredientes" message:@"Cadastre um produto primeiro."]; return; }
+        UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"Selecionar Ingrediente" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+        NSInteger limit = MIN((NSInteger)prods.count, 15);
+        for (NSInteger i = 0; i < limit; i++) {
+            NSDictionary *p = SafeDict(prods[i]);
+            [sheet addAction:[UIAlertAction actionWithTitle:SafeStr(p[@"nome"]) style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+                [self.selectedIngredients addObject:@{@"product_id": p[@"id"], @"name": SafeStr(p[@"nome"]), @"quantity": @(1.0), @"unit": @"un"}];
+                self.ingCountLbl.text = [NSString stringWithFormat:@"Ingredientes selecionados: %lu", (unsigned long)self.selectedIngredients.count];
+            }]];
+        }
+        [sheet addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
+        sheet.popoverPresentationController.sourceView = self.ingCountLbl;
+        sheet.popoverPresentationController.sourceRect = self.ingCountLbl.bounds;
+        [self presentViewController:sheet animated:YES completion:nil];
+    }];
+}
+
+- (void)saveRecipe {
+    [self.view endEditing:YES];
+    NSString *t = self.titleField.text;
+    if (t.length == 0) { [ServerAPI showAlertOn:self title:@"Atenção" message:@"Informe o título da receita."]; return; }
+    NSMutableDictionary *body = [@{@"title": t, @"ingredients": self.selectedIngredients ?: @[]} mutableCopy];
+    if (self.descField.text.length > 0) body[@"description"] = self.descField.text;
+    if (self.timeField.text.length > 0) body[@"cooking_time"] = self.timeField.text;
+    if (self.imgField.text.length > 0)  body[@"image_url"] = self.imgField.text;
+    if (self.srcField.text.length > 0)  body[@"source_url"] = self.srcField.text;
+    if (self.instView.text.length > 0)  body[@"instructions"] = self.instView.text;
+
+    [ServerAPI requestJSON:[NSString stringWithFormat:@"%@/api/v1/recipes", kHestiaBase] method:@"POST" body:body completion:^(id json, NSError *error) {
+        if (error) [ServerAPI showAlertOn:self title:@"Erro" message:error.localizedDescription];
+        else {
+            if (self.onSaved) self.onSaved();
+            [self.navigationController popViewControllerAnimated:YES];
+        }
+    }];
+}
+
+@end
 
 @interface HestiaRecipesVC : UITableViewController
 @property (nonatomic, strong) NSArray *recipes;
@@ -771,6 +940,7 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
     self.tableView.backgroundColor = HestiaBg();
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     self.tableView.rowHeight = 78;
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAdd target:self action:@selector(addRecipe)];
 
     UIView *hdr = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 74)];
     UIButton *aiBtn = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -798,14 +968,23 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
     }];
 }
 
+- (void)addRecipe {
+    HestiaRecipeFormVC *vc = [[HestiaRecipeFormVC alloc] init];
+    vc.onSaved = ^{ [self loadRecipes]; };
+    [self.navigationController pushViewController:vc animated:YES];
+}
+
 - (void)askAIList {
     UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"Hestia IA" message:@"Descreva a refeição ou ocasião:" preferredStyle:UIAlertControllerStyleAlert];
     [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = @"Ex: Jantar italiano para 4 pessoas"; }];
+    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = @"Nº de pessoas (ex: 4)"; tf.keyboardType = UIKeyboardTypeNumberPad; }];
     [ac addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
     [ac addAction:[UIAlertAction actionWithTitle:@"Gerar" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         NSString *prompt = ac.textFields[0].text;
         if (prompt.length == 0) return;
-        [ServerAPI requestJSON:[NSString stringWithFormat:@"%@/api/v1/ai/generate-list", kHestiaBase] method:@"POST" body:@{@"theme": prompt, @"people_count": @(2)} completion:^(id json, NSError *error) {
+        NSInteger ppl = [ac.textFields[1].text integerValue];
+        if (ppl <= 0) ppl = 1;
+        [ServerAPI requestJSON:[NSString stringWithFormat:@"%@/api/v1/ai/generate-list", kHestiaBase] method:@"POST" body:@{@"theme": prompt, @"people_count": @(ppl)} completion:^(id json, NSError *error) {
             if (error) [ServerAPI showAlertOn:self title:@"Erro IA" message:error.localizedDescription];
             else [ServerAPI showAlertOn:self title:@"Lista Gerada" message:[json description]];
         }];
