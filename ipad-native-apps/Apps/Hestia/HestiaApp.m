@@ -5,10 +5,15 @@
 #import "ServerAPI.h"
 
 static NSString * const kHestiaBase = @"http://" SERVER_HOST ":8002";
-static inline UIColor *HestiaTeal(void) { return ColorFromHex(0xFF6B6B); } // Vibrant Coral/Pink primary
-static inline UIColor *HestiaBg(void)   { return ColorFromHex(0xFCF9F2); } // Warm off-white
+static inline UIColor *HestiaBg(void)      { return ColorFromHex(0xFCF9F2); } // --background
+static inline UIColor *HestiaInk(void)     { return ColorFromHex(0x2D2D44); } // --foreground
+static inline UIColor *HestiaMuted(void)   { return ColorFromHex(0x6E6E8A); } // --muted-foreground
+static inline UIColor *HestiaCoral(void)   { return ColorFromHex(0xFF6B6B); } // --primary
+static inline UIColor *HestiaOrange(void)  { return ColorFromHex(0xFCA311); } // --secondary
+static inline UIColor *HestiaMint(void)    { return ColorFromHex(0x38B2AC); } // --accent
+static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } // --border
 
-#pragma mark - Custom Card Cell
+#pragma mark - Fabulous-Style Rounded Card Cell
 
 @interface HestiaCardCell : UITableViewCell
 @property (nonatomic, strong) UIView *card;
@@ -17,6 +22,7 @@ static inline UIColor *HestiaBg(void)   { return ColorFromHex(0xFCF9F2); } // Wa
 @property (nonatomic, strong) UILabel *titleLbl;
 @property (nonatomic, strong) UILabel *subLbl;
 @property (nonatomic, strong) UILabel *pillLbl;
+@property (nonatomic, strong) UIProgressView *progressBar;
 @end
 
 @implementation HestiaCardCell
@@ -29,37 +35,43 @@ static inline UIColor *HestiaBg(void)   { return ColorFromHex(0xFCF9F2); } // Wa
 
         _card = [[UIView alloc] initWithFrame:CGRectZero];
         _card.backgroundColor = [UIColor whiteColor];
-        _card.layer.cornerRadius = 16;
+        _card.layer.cornerRadius = 18;
         _card.layer.borderWidth = 1.0;
-        _card.layer.borderColor = ColorFromHex(0xEFE8DC).CGColor;
+        _card.layer.borderColor = HestiaBorder().CGColor;
         [self.contentView addSubview:_card];
 
         _accentBadge = [[UIView alloc] initWithFrame:CGRectZero];
-        _accentBadge.layer.cornerRadius = 16;
+        _accentBadge.layer.cornerRadius = 18;
         [_card addSubview:_accentBadge];
 
         _badgeLabel = [[UILabel alloc] initWithFrame:CGRectZero];
         _badgeLabel.textAlignment = NSTextAlignmentCenter;
-        _badgeLabel.font = [UIFont boldSystemFontOfSize:15];
+        _badgeLabel.font = [UIFont boldSystemFontOfSize:16];
         _badgeLabel.textColor = [UIColor whiteColor];
         [_accentBadge addSubview:_badgeLabel];
 
         _titleLbl = [[UILabel alloc] initWithFrame:CGRectZero];
         _titleLbl.font = [UIFont boldSystemFontOfSize:16];
-        _titleLbl.textColor = ColorFromHex(0x1E293B);
+        _titleLbl.textColor = HestiaInk();
         [_card addSubview:_titleLbl];
 
         _subLbl = [[UILabel alloc] initWithFrame:CGRectZero];
         _subLbl.font = [UIFont systemFontOfSize:13];
-        _subLbl.textColor = ColorFromHex(0x64748B);
+        _subLbl.textColor = HestiaMuted();
         [_card addSubview:_subLbl];
 
         _pillLbl = [[UILabel alloc] initWithFrame:CGRectZero];
         _pillLbl.font = [UIFont boldSystemFontOfSize:12];
         _pillLbl.textAlignment = NSTextAlignmentCenter;
-        _pillLbl.layer.cornerRadius = 10;
+        _pillLbl.layer.cornerRadius = 11;
         _pillLbl.clipsToBounds = YES;
         [_card addSubview:_pillLbl];
+
+        _progressBar = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
+        _progressBar.trackTintColor = ColorFromHex(0xF3EDE2);
+        _progressBar.progressTintColor = HestiaCoral();
+        _progressBar.hidden = YES;
+        [_card addSubview:_progressBar];
     }
     return self;
 }
@@ -68,21 +80,22 @@ static inline UIColor *HestiaBg(void)   { return ColorFromHex(0xFCF9F2); } // Wa
     [super layoutSubviews];
     CGFloat w = self.contentView.bounds.size.width;
     CGFloat h = self.contentView.bounds.size.height;
-    _card.frame = CGRectMake(14, 5, w - 28, h - 10);
+    _card.frame = CGRectMake(16, 6, w - 32, h - 12);
     CGFloat cw = _card.bounds.size.width;
     CGFloat ch = _card.bounds.size.height;
 
-    _accentBadge.frame = CGRectMake(14, (ch - 32) / 2.0, 32, 32);
+    _accentBadge.frame = CGRectMake(16, (ch - 36) / 2.0, 36, 36);
     _badgeLabel.frame = _accentBadge.bounds;
 
-    _pillLbl.frame = CGRectMake(cw - 94, (ch - 24) / 2.0, 80, 24);
-    _titleLbl.frame = CGRectMake(58, 12, cw - 160, 22);
-    _subLbl.frame = CGRectMake(58, 36, cw - 160, 18);
+    _pillLbl.frame = CGRectMake(cw - 102, (ch - 24) / 2.0, 86, 24);
+    _titleLbl.frame = CGRectMake(64, 14, cw - 176, 22);
+    _subLbl.frame = CGRectMake(64, 38, cw - 176, 18);
+    _progressBar.frame = CGRectMake(64, ch - 14, cw - 176, 4);
 }
 
 @end
 
-#pragma mark - List Detail (Wunderlist / AnyList 2016)
+#pragma mark - List Detail
 
 @interface HestiaListDetailVC : UITableViewController
 @property (nonatomic, strong) NSDictionary *listData;
@@ -96,10 +109,11 @@ static inline UIColor *HestiaBg(void)   { return ColorFromHex(0xFCF9F2); } // Wa
     self.title = SafeStr(self.listData[@"name"]);
     self.tableView.backgroundColor = HestiaBg();
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
-    self.tableView.rowHeight = 68;
+    self.tableView.rowHeight = 76;
     self.items = [SafeArr(self.listData[@"items"]) mutableCopy];
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAdd target:self action:@selector(addItem)];
     self.refreshControl = [[UIRefreshControl alloc] init];
+    self.refreshControl.tintColor = HestiaCoral();
     [self.refreshControl addTarget:self action:@selector(reloadList) forControlEvents:UIControlEventValueChanged];
 }
 
@@ -140,9 +154,7 @@ static inline UIColor *HestiaBg(void)   { return ColorFromHex(0xFCF9F2); } // Wa
     [self presentViewController:ac animated:YES completion:nil];
 }
 
-- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    return self.items.count;
-}
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return self.items.count; }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     HestiaCardCell *cell = [tableView dequeueReusableCellWithIdentifier:@"HItemCell"];
@@ -154,35 +166,34 @@ static inline UIColor *HestiaBg(void)   { return ColorFromHex(0xFCF9F2); } // Wa
     NSString *unit = SafeStr(item[@"unit"]);
     NSString *sector = SafeStr(item[@"sector"]);
 
+    cell.progressBar.hidden = YES;
     if (done) {
-        cell.accentBadge.backgroundColor = HestiaTeal();
+        cell.accentBadge.backgroundColor = HestiaMint();
         cell.accentBadge.layer.borderWidth = 0;
         cell.badgeLabel.text = @"✓";
         cell.titleLbl.attributedText = [[NSAttributedString alloc] initWithString:name attributes:@{
             NSStrikethroughStyleAttributeName: @(NSUnderlineStyleSingle),
-            NSForegroundColorAttributeName: ColorFromHex(0x94A3B8)
+            NSForegroundColorAttributeName: HestiaMuted()
         }];
     } else {
         cell.accentBadge.backgroundColor = [UIColor whiteColor];
         cell.accentBadge.layer.borderWidth = 2.0;
-        cell.accentBadge.layer.borderColor = HestiaTeal().CGColor;
+        cell.accentBadge.layer.borderColor = HestiaCoral().CGColor;
         cell.badgeLabel.text = @"";
         cell.titleLbl.attributedText = [[NSAttributedString alloc] initWithString:name attributes:@{
-            NSForegroundColorAttributeName: ColorFromHex(0x1E293B)
+            NSForegroundColorAttributeName: HestiaInk()
         }];
     }
-
     cell.subLbl.text = [NSString stringWithFormat:@"Setor: %@", sector.length > 0 ? sector : @"geral"];
     cell.pillLbl.text = [NSString stringWithFormat:@"%@ %@", qty, unit];
-    cell.pillLbl.backgroundColor = ColorFromHex(0xE0F2F1);
-    cell.pillLbl.textColor = HestiaTeal();
+    cell.pillLbl.backgroundColor = ColorFromHex(0xFFF0F0);
+    cell.pillLbl.textColor = HestiaCoral();
     return cell;
 }
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     NSDictionary *item = SafeDict(self.items[indexPath.row]);
-    NSString *iid = SafeNumStr(item[@"id"]);
-    NSString *url = [NSString stringWithFormat:@"%@/api/v1/items/%@/toggle", kHestiaBase, iid];
+    NSString *url = [NSString stringWithFormat:@"%@/api/v1/items/%@/toggle", kHestiaBase, SafeNumStr(item[@"id"])];
     [ServerAPI requestJSON:url method:@"PATCH" body:nil completion:^(id json, NSError *error) {
         if (!error) [self reloadList];
     }];
@@ -200,7 +211,7 @@ static inline UIColor *HestiaBg(void)   { return ColorFromHex(0xFCF9F2); } // Wa
 
 @end
 
-#pragma mark - Shopping Lists
+#pragma mark - Dashboard & Shopping Lists
 
 @interface HestiaListsVC : UITableViewController
 @property (nonatomic, strong) NSArray *lists;
@@ -210,12 +221,43 @@ static inline UIColor *HestiaBg(void)   { return ColorFromHex(0xFCF9F2); } // Wa
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Hestia Compras";
+    self.title = @"Hestia";
     self.tableView.backgroundColor = HestiaBg();
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
-    self.tableView.rowHeight = 76;
+    self.tableView.rowHeight = 92;
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAdd target:self action:@selector(createList)];
+
+    // Quick Actions Header matching web dashboard
+    CGFloat w = self.view.bounds.size.width;
+    UIView *hdr = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, 96)];
+    hdr.backgroundColor = HestiaBg();
+
+    UILabel *sub = [[UILabel alloc] initWithFrame:CGRectMake(18, 12, w - 36, 20)];
+    sub.text = @"Ações Rápidas";
+    sub.font = [UIFont boldSystemFontOfSize:13];
+    sub.textColor = HestiaMuted();
+    [hdr addSubview:sub];
+
+    CGFloat bw = (w - 56) / 3.0;
+    NSArray *titles = @[@"+ Nova Lista", @"✨ Lista com IA", @"📦 Da Despensa"];
+    UIColor *cols[] = {HestiaCoral(), HestiaOrange(), HestiaMint()};
+    SEL sels[] = {@selector(createList), @selector(quickAI), @selector(quickPantry)};
+    for (int i = 0; i < 3; i++) {
+        UIButton *btn = [UIButton buttonWithType:UIButtonTypeSystem];
+        btn.frame = CGRectMake(16 + i * (bw + 12), 38, bw, 44);
+        btn.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin;
+        btn.backgroundColor = cols[i];
+        btn.layer.cornerRadius = 14;
+        btn.titleLabel.font = [UIFont boldSystemFontOfSize:14];
+        [btn setTitle:titles[i] forState:UIControlStateNormal];
+        [btn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+        [btn addTarget:self action:sels[i] forControlEvents:UIControlEventTouchUpInside];
+        [hdr addSubview:btn];
+    }
+    self.tableView.tableHeaderView = hdr;
+
     self.refreshControl = [[UIRefreshControl alloc] init];
+    self.refreshControl.tintColor = HestiaCoral();
     [self.refreshControl addTarget:self action:@selector(loadLists) forControlEvents:UIControlEventValueChanged];
     [self loadLists];
 }
@@ -228,10 +270,29 @@ static inline UIColor *HestiaBg(void)   { return ColorFromHex(0xFCF9F2); } // Wa
 - (void)loadLists {
     [ServerAPI requestJSON:[NSString stringWithFormat:@"%@/api/v1/shopping-lists", kHestiaBase] method:@"GET" body:nil completion:^(id json, NSError *error) {
         [self.refreshControl endRefreshing];
-        if (!error) {
-            self.lists = SafeArr(json);
-            [self.tableView reloadData];
-        }
+        if (!error) { self.lists = SafeArr(json); [self.tableView reloadData]; }
+    }];
+}
+
+- (void)quickAI {
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"Hestia IA" message:@"Descreva o que deseja preparar ou comprar:" preferredStyle:UIAlertControllerStyleAlert];
+    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = @"Ex: Café da manhã saudável"; }];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Gerar" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        NSString *p = ac.textFields[0].text;
+        if (p.length == 0) return;
+        [ServerAPI requestJSON:[NSString stringWithFormat:@"%@/api/v1/ai/generate-list", kHestiaBase] method:@"POST" body:@{@"prompt": p} completion:^(id json, NSError *error) {
+            if (error) [ServerAPI showAlertOn:self title:@"Erro IA" message:error.localizedDescription];
+            else { [ServerAPI showAlertOn:self title:@"Hestia IA" message:@"Sugestão gerada com sucesso!"]; [self loadLists]; }
+        }];
+    }]];
+    [self presentViewController:ac animated:YES completion:nil];
+}
+
+- (void)quickPantry {
+    [ServerAPI requestJSON:[NSString stringWithFormat:@"%@/api/v1/pantry/generate-list", kHestiaBase] method:@"POST" body:@{} completion:^(id json, NSError *error) {
+        if (error) [ServerAPI showAlertOn:self title:@"Erro" message:error.localizedDescription];
+        else { [ServerAPI showAlertOn:self title:@"Hestia" message:@"Lista gerada a partir da despensa!"]; [self loadLists]; }
     }];
 }
 
@@ -250,9 +311,7 @@ static inline UIColor *HestiaBg(void)   { return ColorFromHex(0xFCF9F2); } // Wa
     [self presentViewController:ac animated:YES completion:nil];
 }
 
-- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    return self.lists.count;
-}
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return self.lists.count; }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     HestiaCardCell *cell = [tableView dequeueReusableCellWithIdentifier:@"HListCell"];
@@ -264,13 +323,16 @@ static inline UIColor *HestiaBg(void)   { return ColorFromHex(0xFCF9F2); } // Wa
         if ([SafeDict(it)[@"is_purchased"] boolValue]) doneCount++;
     }
     NSString *name = SafeStr(list[@"name"]);
-    cell.accentBadge.backgroundColor = HestiaTeal();
+    cell.accentBadge.backgroundColor = HestiaCoral();
+    cell.accentBadge.layer.borderWidth = 0;
     cell.badgeLabel.text = name.length > 0 ? [[name substringToIndex:1] uppercaseString] : @"L";
     cell.titleLbl.text = name;
     cell.subLbl.text = SafeStr(list[@"description"]).length > 0 ? SafeStr(list[@"description"]) : @"Lista de compras";
     cell.pillLbl.text = [NSString stringWithFormat:@"%ld/%lu", (long)doneCount, (unsigned long)items.count];
-    cell.pillLbl.backgroundColor = ColorFromHex(0xE0F2F1);
-    cell.pillLbl.textColor = HestiaTeal();
+    cell.pillLbl.backgroundColor = ColorFromHex(0xFFF0F0);
+    cell.pillLbl.textColor = HestiaCoral();
+    cell.progressBar.hidden = NO;
+    cell.progressBar.progress = items.count > 0 ? ((float)doneCount / (float)items.count) : 0.0f;
     return cell;
 }
 
@@ -292,6 +354,88 @@ static inline UIColor *HestiaBg(void)   { return ColorFromHex(0xFCF9F2); } // Wa
 
 @end
 
+#pragma mark - Products Catalog (New /api/v1/products)
+
+@interface HestiaProductsVC : UITableViewController
+@property (nonatomic, strong) NSArray *products;
+@end
+
+@implementation HestiaProductsVC
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = @"Produtos";
+    self.tableView.backgroundColor = HestiaBg();
+    self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
+    self.tableView.rowHeight = 80;
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAdd target:self action:@selector(addProduct)];
+    self.refreshControl = [[UIRefreshControl alloc] init];
+    self.refreshControl.tintColor = HestiaCoral();
+    [self.refreshControl addTarget:self action:@selector(loadProducts) forControlEvents:UIControlEventValueChanged];
+    [self loadProducts];
+}
+
+- (void)loadProducts {
+    [ServerAPI requestJSON:[NSString stringWithFormat:@"%@/api/v1/products", kHestiaBase] method:@"GET" body:nil completion:^(id json, NSError *error) {
+        [self.refreshControl endRefreshing];
+        if (!error) { self.products = SafeArr(json); [self.tableView reloadData]; }
+    }];
+}
+
+- (void)addProduct {
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"Novo Produto" message:nil preferredStyle:UIAlertControllerStyleAlert];
+    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = @"Nome (ex: Arroz Integral)"; }];
+    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = @"Marca (ex: Tio João)"; }];
+    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = @"Tipo (ex: Mercearia)"; }];
+    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = @"Preço (ex: 12.90)"; tf.keyboardType = UIKeyboardTypeDecimalPad; }];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Salvar" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        NSString *nome = ac.textFields[0].text;
+        if (nome.length == 0) return;
+        double preco = [ac.textFields[3].text doubleValue];
+        NSDictionary *body = @{
+            @"nome": nome,
+            @"marca": ac.textFields[1].text ?: @"",
+            @"tipo": ac.textFields[2].text.length > 0 ? ac.textFields[2].text : @"Geral",
+            @"preco": @(preco)
+        };
+        [ServerAPI requestJSON:[NSString stringWithFormat:@"%@/api/v1/products", kHestiaBase] method:@"POST" body:body completion:^(id json, NSError *error) {
+            if (error) [ServerAPI showAlertOn:self title:@"Erro" message:error.localizedDescription];
+            else [self loadProducts];
+        }];
+    }]];
+    [self presentViewController:ac animated:YES completion:nil];
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return self.products.count; }
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    HestiaCardCell *cell = [tableView dequeueReusableCellWithIdentifier:@"HProdCell"];
+    if (!cell) cell = [[HestiaCardCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"HProdCell"];
+    NSDictionary *p = SafeDict(self.products[indexPath.row]);
+    NSString *nome = SafeStr(p[@"nome"]);
+    cell.accentBadge.backgroundColor = HestiaMint();
+    cell.badgeLabel.text = nome.length > 0 ? [[nome substringToIndex:1] uppercaseString] : @"P";
+    cell.titleLbl.text = nome;
+    cell.subLbl.text = [NSString stringWithFormat:@"%@ • %@", SafeStr(p[@"marca"]).length > 0 ? SafeStr(p[@"marca"]) : @"Sem marca", SafeStr(p[@"tipo"])];
+    double preco = [p[@"preco"] doubleValue];
+    cell.pillLbl.text = preco > 0 ? [NSString stringWithFormat:@"R$ %.2f", preco] : @"Produto";
+    cell.pillLbl.backgroundColor = ColorFromHex(0xE6FFFA);
+    cell.pillLbl.textColor = HestiaMint();
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tableView commitEditingStyle:(UITableViewCellEditingStyle)editingStyle forRowAtIndexPath:(NSIndexPath *)indexPath {
+    if (editingStyle == UITableViewCellEditingStyleDelete) {
+        NSDictionary *p = SafeDict(self.products[indexPath.row]);
+        [ServerAPI requestJSON:[NSString stringWithFormat:@"%@/api/v1/products/%@", kHestiaBase, SafeNumStr(p[@"id"])] method:@"DELETE" body:nil completion:^(id json, NSError *error) {
+            if (!error) [self loadProducts];
+        }];
+    }
+}
+
+@end
+
 #pragma mark - Pantry
 
 @interface HestiaPantryVC : UITableViewController
@@ -305,11 +449,12 @@ static inline UIColor *HestiaBg(void)   { return ColorFromHex(0xFCF9F2); } // Wa
     self.title = @"Despensa";
     self.tableView.backgroundColor = HestiaBg();
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
-    self.tableView.rowHeight = 72;
+    self.tableView.rowHeight = 78;
     UIBarButtonItem *addBtn = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAdd target:self action:@selector(addPantryItem)];
     UIBarButtonItem *genBtn = [[UIBarButtonItem alloc] initWithTitle:@"Gerar Lista" style:UIBarButtonItemStylePlain target:self action:@selector(generateFromPantry)];
     self.navigationItem.rightBarButtonItems = @[addBtn, genBtn];
     self.refreshControl = [[UIRefreshControl alloc] init];
+    self.refreshControl.tintColor = HestiaOrange();
     [self.refreshControl addTarget:self action:@selector(loadPantry) forControlEvents:UIControlEventValueChanged];
     [self loadPantry];
 }
@@ -317,10 +462,7 @@ static inline UIColor *HestiaBg(void)   { return ColorFromHex(0xFCF9F2); } // Wa
 - (void)loadPantry {
     [ServerAPI requestJSON:[NSString stringWithFormat:@"%@/api/v1/pantry", kHestiaBase] method:@"GET" body:nil completion:^(id json, NSError *error) {
         [self.refreshControl endRefreshing];
-        if (!error) {
-            self.pantryItems = SafeArr(json);
-            [self.tableView reloadData];
-        }
+        if (!error) { self.pantryItems = SafeArr(json); [self.tableView reloadData]; }
     }];
 }
 
@@ -348,17 +490,15 @@ static inline UIColor *HestiaBg(void)   { return ColorFromHex(0xFCF9F2); } // Wa
     }];
 }
 
-- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    return self.pantryItems.count;
-}
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return self.pantryItems.count; }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     HestiaCardCell *cell = [tableView dequeueReusableCellWithIdentifier:@"HPantryCell"];
     if (!cell) cell = [[HestiaCardCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"HPantryCell"];
     NSDictionary *item = SafeDict(self.pantryItems[indexPath.row]);
     NSString *name = SafeStr(item[@"name"]);
-    cell.accentBadge.backgroundColor = ColorFromHex(0xF59E0B);
-    cell.badgeLabel.text = name.length > 0 ? [[name substringToIndex:1] uppercaseString] : @"P";
+    cell.accentBadge.backgroundColor = HestiaOrange();
+    cell.badgeLabel.text = name.length > 0 ? [[name substringToIndex:1] uppercaseString] : @"D";
     cell.titleLbl.text = name;
     cell.subLbl.text = @"Estoque em casa";
     cell.pillLbl.text = [NSString stringWithFormat:@"%@ %@", SafeNumStr(item[@"quantity"]), SafeStr(item[@"unit"])];
@@ -370,8 +510,7 @@ static inline UIColor *HestiaBg(void)   { return ColorFromHex(0xFCF9F2); } // Wa
 - (void)tableView:(UITableView *)tableView commitEditingStyle:(UITableViewCellEditingStyle)editingStyle forRowAtIndexPath:(NSIndexPath *)indexPath {
     if (editingStyle == UITableViewCellEditingStyleDelete) {
         NSDictionary *item = SafeDict(self.pantryItems[indexPath.row]);
-        NSString *url = [NSString stringWithFormat:@"%@/api/v1/pantry/%@", kHestiaBase, SafeNumStr(item[@"id"])];
-        [ServerAPI requestJSON:url method:@"DELETE" body:nil completion:^(id json, NSError *error) {
+        [ServerAPI requestJSON:[NSString stringWithFormat:@"%@/api/v1/pantry/%@", kHestiaBase, SafeNumStr(item[@"id"])] method:@"DELETE" body:nil completion:^(id json, NSError *error) {
             if (!error) [self loadPantry];
         }];
     }
@@ -392,14 +531,14 @@ static inline UIColor *HestiaBg(void)   { return ColorFromHex(0xFCF9F2); } // Wa
     self.title = @"Receitas & IA";
     self.tableView.backgroundColor = HestiaBg();
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
-    self.tableView.rowHeight = 76;
+    self.tableView.rowHeight = 78;
 
-    UIView *hdr = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 72)];
+    UIView *hdr = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 74)];
     UIButton *aiBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-    aiBtn.frame = CGRectMake(14, 12, self.view.bounds.size.width - 28, 48);
+    aiBtn.frame = CGRectMake(16, 12, self.view.bounds.size.width - 32, 50);
     aiBtn.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    aiBtn.backgroundColor = HestiaTeal();
-    aiBtn.layer.cornerRadius = 8;
+    aiBtn.backgroundColor = HestiaCoral();
+    aiBtn.layer.cornerRadius = 16;
     aiBtn.titleLabel.font = [UIFont boldSystemFontOfSize:16];
     [aiBtn setTitle:@"✨ Gerar Lista Inteligente com Hestia IA" forState:UIControlStateNormal];
     [aiBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
@@ -408,6 +547,7 @@ static inline UIColor *HestiaBg(void)   { return ColorFromHex(0xFCF9F2); } // Wa
     self.tableView.tableHeaderView = hdr;
 
     self.refreshControl = [[UIRefreshControl alloc] init];
+    self.refreshControl.tintColor = HestiaCoral();
     [self.refreshControl addTarget:self action:@selector(loadRecipes) forControlEvents:UIControlEventValueChanged];
     [self loadRecipes];
 }
@@ -415,10 +555,7 @@ static inline UIColor *HestiaBg(void)   { return ColorFromHex(0xFCF9F2); } // Wa
 - (void)loadRecipes {
     [ServerAPI requestJSON:[NSString stringWithFormat:@"%@/api/v1/recipes", kHestiaBase] method:@"GET" body:nil completion:^(id json, NSError *error) {
         [self.refreshControl endRefreshing];
-        if (!error) {
-            self.recipes = SafeArr(json);
-            [self.tableView reloadData];
-        }
+        if (!error) { self.recipes = SafeArr(json); [self.tableView reloadData]; }
     }];
 }
 
@@ -437,22 +574,19 @@ static inline UIColor *HestiaBg(void)   { return ColorFromHex(0xFCF9F2); } // Wa
     [self presentViewController:ac animated:YES completion:nil];
 }
 
-- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    return self.recipes.count;
-}
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return self.recipes.count; }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     HestiaCardCell *cell = [tableView dequeueReusableCellWithIdentifier:@"HRecipeCell"];
     if (!cell) cell = [[HestiaCardCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"HRecipeCell"];
     NSDictionary *r = SafeDict(self.recipes[indexPath.row]);
-    NSString *title = SafeStr(r[@"title"] ?: r[@"name"]);
-    cell.accentBadge.backgroundColor = ColorFromHex(0xEC4899);
-    cell.badgeLabel.text = @"★";
-    cell.titleLbl.text = title;
+    cell.accentBadge.backgroundColor = HestiaOrange();
+    cell.badgeLabel.text = @"🔥";
+    cell.titleLbl.text = SafeStr(r[@"title"] ?: r[@"name"]);
     cell.subLbl.text = SafeStr(r[@"description"] ?: r[@"category"]);
     cell.pillLbl.text = @"Receita";
-    cell.pillLbl.backgroundColor = ColorFromHex(0xFCE7F3);
-    cell.pillLbl.textColor = ColorFromHex(0xBE185D);
+    cell.pillLbl.backgroundColor = ColorFromHex(0xFEF3C7);
+    cell.pillLbl.textColor = ColorFromHex(0xB45309);
     return cell;
 }
 
@@ -471,19 +605,24 @@ static inline UIColor *HestiaBg(void)   { return ColorFromHex(0xFCF9F2); } // Wa
 
     UINavigationController *nav1 = [[UINavigationController alloc] initWithRootViewController:[[HestiaListsVC alloc] initWithStyle:UITableViewStylePlain]];
     nav1.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Listas" image:nil tag:0];
-    [ServerAPI styleNavBar:nav1 barColor:HestiaTeal() tintColor:[UIColor whiteColor] titleColor:[UIColor whiteColor]];
+    [ServerAPI styleNavBar:nav1 barColor:[UIColor whiteColor] tintColor:HestiaCoral() titleColor:HestiaInk()];
 
-    UINavigationController *nav2 = [[UINavigationController alloc] initWithRootViewController:[[HestiaPantryVC alloc] initWithStyle:UITableViewStylePlain]];
-    nav2.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Despensa" image:nil tag:1];
-    [ServerAPI styleNavBar:nav2 barColor:HestiaTeal() tintColor:[UIColor whiteColor] titleColor:[UIColor whiteColor]];
+    UINavigationController *nav2 = [[UINavigationController alloc] initWithRootViewController:[[HestiaProductsVC alloc] initWithStyle:UITableViewStylePlain]];
+    nav2.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Produtos" image:nil tag:1];
+    [ServerAPI styleNavBar:nav2 barColor:[UIColor whiteColor] tintColor:HestiaCoral() titleColor:HestiaInk()];
 
-    UINavigationController *nav3 = [[UINavigationController alloc] initWithRootViewController:[[HestiaRecipesVC alloc] initWithStyle:UITableViewStylePlain]];
-    nav3.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Receitas & IA" image:nil tag:2];
-    [ServerAPI styleNavBar:nav3 barColor:HestiaTeal() tintColor:[UIColor whiteColor] titleColor:[UIColor whiteColor]];
+    UINavigationController *nav3 = [[UINavigationController alloc] initWithRootViewController:[[HestiaPantryVC alloc] initWithStyle:UITableViewStylePlain]];
+    nav3.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Despensa" image:nil tag:2];
+    [ServerAPI styleNavBar:nav3 barColor:[UIColor whiteColor] tintColor:HestiaCoral() titleColor:HestiaInk()];
+
+    UINavigationController *nav4 = [[UINavigationController alloc] initWithRootViewController:[[HestiaRecipesVC alloc] initWithStyle:UITableViewStylePlain]];
+    nav4.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Receitas & IA" image:nil tag:3];
+    [ServerAPI styleNavBar:nav4 barColor:[UIColor whiteColor] tintColor:HestiaCoral() titleColor:HestiaInk()];
 
     UITabBarController *tabs = [[UITabBarController alloc] init];
-    tabs.viewControllers = @[nav1, nav2, nav3];
-    tabs.tabBar.tintColor = HestiaTeal();
+    tabs.viewControllers = @[nav1, nav2, nav3, nav4];
+    tabs.tabBar.tintColor = HestiaCoral();
+    tabs.tabBar.barTintColor = [UIColor whiteColor];
 
     self.window.rootViewController = tabs;
     [self.window makeKeyAndVisible];

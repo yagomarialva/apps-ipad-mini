@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="hestia-hearth" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ff6b6b" />
+      <stop offset="100%" stop-color="#fca311" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#hestia-hearth)" />
+  <path
+    d="M14 29L32 14L50 29"
+    stroke="#ffffff"
+    stroke-width="4.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M18 29V48C18 49.6569 19.3431 51 21 51H43C44.6569 51 46 49.6569 46 48V29"
+    stroke="#ffffff"
+    stroke-width="4.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M32 45C36.6944 45 40 41.7 40 37.5C40 33.5 37 30.8 34.5 28.4C33.35 27.3 32.45 26 32 24.5C30.75 27 28.6 28.95 27.1 30.55C25.3 32.5 24 34.65 24 37.5C24 41.7 27.3056 45 32 45Z"
+    fill="#ffffff"
+  />
+</svg>
