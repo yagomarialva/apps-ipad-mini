@@ -18,6 +18,7 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
 @interface HestiaCardCell : UITableViewCell
 @property (nonatomic, strong) UIView *card;
 @property (nonatomic, strong) UIView *accentBadge;
+@property (nonatomic, strong) UIImageView *thumbView;
 @property (nonatomic, strong) UILabel *badgeLabel;
 @property (nonatomic, strong) UILabel *titleLbl;
 @property (nonatomic, strong) UILabel *subLbl;
@@ -42,7 +43,14 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
 
         _accentBadge = [[UIView alloc] initWithFrame:CGRectZero];
         _accentBadge.layer.cornerRadius = 18;
+        _accentBadge.clipsToBounds = YES;
         [_card addSubview:_accentBadge];
+
+        _thumbView = [[UIImageView alloc] initWithFrame:CGRectZero];
+        _thumbView.contentMode = UIViewContentModeScaleAspectFill;
+        _thumbView.clipsToBounds = YES;
+        _thumbView.hidden = YES;
+        [_accentBadge addSubview:_thumbView];
 
         _badgeLabel = [[UILabel alloc] initWithFrame:CGRectZero];
         _badgeLabel.textAlignment = NSTextAlignmentCenter;
@@ -85,6 +93,7 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
     CGFloat ch = _card.bounds.size.height;
 
     _accentBadge.frame = CGRectMake(16, (ch - 36) / 2.0, 36, 36);
+    _thumbView.frame = _accentBadge.bounds;
     _badgeLabel.frame = _accentBadge.bounds;
 
     _pillLbl.frame = CGRectMake(cw - 102, (ch - 24) / 2.0, 86, 24);
@@ -409,6 +418,176 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
 
 @end
 
+#pragma mark - Product Form (with Photo Picker)
+
+@interface HestiaProductFormVC : UIViewController <UIImagePickerControllerDelegate, UINavigationControllerDelegate>
+@property (nonatomic, strong) NSDictionary *existingProduct;
+@property (nonatomic, copy) void (^onSaved)(void);
+@property (nonatomic, strong) UIImageView *photoView;
+@property (nonatomic, strong) UIImage *selectedImage;
+@property (nonatomic, strong) UITextField *nomeField;
+@property (nonatomic, strong) UITextField *marcaField;
+@property (nonatomic, strong) UITextField *tipoField;
+@property (nonatomic, strong) UITextField *precoField;
+@end
+
+@implementation HestiaProductFormVC
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = HestiaBg();
+    self.title = self.existingProduct ? @"Editar Produto" : @"Novo Produto";
+
+    CGFloat w = self.view.bounds.size.width;
+    UIScrollView *scroll = [[UIScrollView alloc] initWithFrame:self.view.bounds];
+    scroll.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    [self.view addSubview:scroll];
+
+    self.photoView = [[UIImageView alloc] initWithFrame:CGRectMake((w - 120) / 2.0, 20, 120, 120)];
+    self.photoView.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin;
+    self.photoView.backgroundColor = [UIColor whiteColor];
+    self.photoView.contentMode = UIViewContentModeScaleAspectFill;
+    self.photoView.clipsToBounds = YES;
+    self.photoView.layer.cornerRadius = 18;
+    self.photoView.layer.borderWidth = 1.5;
+    self.photoView.layer.borderColor = HestiaBorder().CGColor;
+    [scroll addSubview:self.photoView];
+
+    UIButton *camBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    camBtn.frame = CGRectMake((w - 280) / 2.0, 152, 134, 38);
+    camBtn.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin;
+    camBtn.backgroundColor = HestiaOrange();
+    camBtn.layer.cornerRadius = 12;
+    camBtn.titleLabel.font = [UIFont boldSystemFontOfSize:13];
+    [camBtn setTitle:@"📷 Câmera" forState:UIControlStateNormal];
+    [camBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    [camBtn addTarget:self action:@selector(pickFromCamera) forControlEvents:UIControlEventTouchUpInside];
+    [scroll addSubview:camBtn];
+
+    UIButton *libBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    libBtn.frame = CGRectMake((w - 280) / 2.0 + 146, 152, 134, 38);
+    libBtn.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin;
+    libBtn.backgroundColor = HestiaMint();
+    libBtn.layer.cornerRadius = 12;
+    libBtn.titleLabel.font = [UIFont boldSystemFontOfSize:13];
+    [libBtn setTitle:@"🖼 Galeria" forState:UIControlStateNormal];
+    [libBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    [libBtn addTarget:self action:@selector(pickFromLibrary) forControlEvents:UIControlEventTouchUpInside];
+    [scroll addSubview:libBtn];
+
+    UITextField *(^makeField)(CGFloat, NSString *) = ^UITextField *(CGFloat y, NSString *ph) {
+        UITextField *tf = [[UITextField alloc] initWithFrame:CGRectMake(24, y, w - 48, 46)];
+        tf.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+        tf.backgroundColor = [UIColor whiteColor];
+        tf.layer.cornerRadius = 12;
+        tf.layer.borderWidth = 1.0;
+        tf.layer.borderColor = HestiaBorder().CGColor;
+        tf.leftView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 14, 46)];
+        tf.leftViewMode = UITextFieldViewModeAlways;
+        tf.placeholder = ph;
+        [scroll addSubview:tf];
+        return tf;
+    };
+
+    self.nomeField  = makeField(208, @"Nome do produto (obrigatório)");
+    self.marcaField = makeField(264, @"Marca (opcional)");
+    self.tipoField  = makeField(320, @"Setor / Tipo (ex: mercearia, hortifruti)");
+    self.precoField = makeField(376, @"Preço (ex: 12.90)");
+    self.precoField.keyboardType = UIKeyboardTypeDecimalPad;
+
+    if (self.existingProduct) {
+        self.nomeField.text  = SafeStr(self.existingProduct[@"nome"]);
+        self.marcaField.text = SafeStr(self.existingProduct[@"marca"]);
+        self.tipoField.text  = SafeStr(self.existingProduct[@"tipo"]);
+        self.precoField.text = SafeNumStr(self.existingProduct[@"preco"]);
+        NSString *foto = SafeStr(self.existingProduct[@"foto"]);
+        if (foto.length > 0) {
+            NSString *fullURL = [foto hasPrefix:@"http"] ? foto : [kHestiaBase stringByAppendingString:foto];
+            [ServerAPI loadImage:fullURL completion:^(UIImage *image) {
+                if (image) self.photoView.image = image;
+            }];
+        }
+    }
+
+    UIButton *saveBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    saveBtn.frame = CGRectMake(24, 440, w - 48, 50);
+    saveBtn.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    saveBtn.backgroundColor = HestiaCoral();
+    saveBtn.layer.cornerRadius = 16;
+    saveBtn.titleLabel.font = [UIFont boldSystemFontOfSize:16];
+    [saveBtn setTitle:@"Salvar Produto" forState:UIControlStateNormal];
+    [saveBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    [saveBtn addTarget:self action:@selector(saveProduct) forControlEvents:UIControlEventTouchUpInside];
+    [scroll addSubview:saveBtn];
+
+    scroll.contentSize = CGSizeMake(w, 520);
+}
+
+- (void)pickFromCamera {
+    if (![UIImagePickerController isSourceTypeAvailable:UIImagePickerControllerSourceTypeCamera]) {
+        [ServerAPI showAlertOn:self title:@"Câmera" message:@"Câmera não disponível."];
+        return;
+    }
+    UIImagePickerController *pk = [[UIImagePickerController alloc] init];
+    pk.sourceType = UIImagePickerControllerSourceTypeCamera;
+    pk.delegate = self;
+    [self presentViewController:pk animated:YES completion:nil];
+}
+
+- (void)pickFromLibrary {
+    UIImagePickerController *pk = [[UIImagePickerController alloc] init];
+    pk.sourceType = UIImagePickerControllerSourceTypePhotoLibrary;
+    pk.delegate = self;
+    [self presentViewController:pk animated:YES completion:nil];
+}
+
+- (void)imagePickerController:(UIImagePickerController *)picker didFinishPickingMediaWithInfo:(NSDictionary *)info {
+    UIImage *img = info[UIImagePickerControllerOriginalImage];
+    if (img) {
+        self.selectedImage = img;
+        self.photoView.image = img;
+    }
+    [picker dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (void)imagePickerControllerDidCancel:(UIImagePickerController *)picker {
+    [picker dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (void)saveProduct {
+    [self.view endEditing:YES];
+    NSString *nome = self.nomeField.text;
+    if (nome.length == 0) {
+        [ServerAPI showAlertOn:self title:@"Atenção" message:@"Informe o nome do produto."];
+        return;
+    }
+    double preco = [self.precoField.text doubleValue];
+    NSDictionary *fields = @{
+        @"nome": nome,
+        @"marca": self.marcaField.text ?: @"",
+        @"tipo": self.tipoField.text.length > 0 ? self.tipoField.text : @"mercearia",
+        @"preco": [NSString stringWithFormat:@"%.2f", preco]
+    };
+    NSData *imgData = self.selectedImage ? UIImageJPEGRepresentation(self.selectedImage, 0.8) : nil;
+    NSString *url = self.existingProduct
+        ? [NSString stringWithFormat:@"%@/api/v1/products/%@", kHestiaBase, SafeNumStr(self.existingProduct[@"id"])]
+        : [NSString stringWithFormat:@"%@/api/v1/products", kHestiaBase];
+    NSString *method = self.existingProduct ? @"PUT" : @"POST";
+
+    self.navigationItem.prompt = @"Salvando produto...";
+    [ServerAPI sendMultipart:url method:method fields:fields fileData:imgData fileField:@"foto" fileName:@"produto.jpg" mimeType:@"image/jpeg" completion:^(id json, NSError *error) {
+        self.navigationItem.prompt = nil;
+        if (error) {
+            [ServerAPI showAlertOn:self title:@"Erro" message:error.localizedDescription];
+        } else {
+            if (self.onSaved) self.onSaved();
+            [self.navigationController popViewControllerAnimated:YES];
+        }
+    }];
+}
+
+@end
+
 #pragma mark - Products Catalog (New /api/v1/products)
 
 @interface HestiaProductsVC : UITableViewController
@@ -438,28 +617,9 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
 }
 
 - (void)addProduct {
-    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"Novo Produto" message:nil preferredStyle:UIAlertControllerStyleAlert];
-    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = @"Nome (ex: Arroz Integral)"; }];
-    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = @"Marca (ex: Tio João)"; }];
-    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = @"Tipo (ex: Mercearia)"; }];
-    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = @"Preço (ex: 12.90)"; tf.keyboardType = UIKeyboardTypeDecimalPad; }];
-    [ac addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
-    [ac addAction:[UIAlertAction actionWithTitle:@"Salvar" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
-        NSString *nome = ac.textFields[0].text;
-        if (nome.length == 0) return;
-        double preco = [ac.textFields[3].text doubleValue];
-        NSDictionary *fields = @{
-            @"nome": nome,
-            @"marca": ac.textFields[1].text ?: @"",
-            @"tipo": ac.textFields[2].text.length > 0 ? ac.textFields[2].text : @"mercearia",
-            @"preco": [NSString stringWithFormat:@"%.2f", preco]
-        };
-        [ServerAPI postMultipart:[NSString stringWithFormat:@"%@/api/v1/products", kHestiaBase] fields:fields completion:^(id json, NSError *error) {
-            if (error) [ServerAPI showAlertOn:self title:@"Erro" message:error.localizedDescription];
-            else [self loadProducts];
-        }];
-    }]];
-    [self presentViewController:ac animated:YES completion:nil];
+    HestiaProductFormVC *vc = [[HestiaProductFormVC alloc] init];
+    vc.onSaved = ^{ [self loadProducts]; };
+    [self.navigationController pushViewController:vc animated:YES];
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return self.products.count; }
@@ -471,6 +631,23 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
     NSString *nome = SafeStr(p[@"nome"]);
     cell.accentBadge.backgroundColor = HestiaMint();
     cell.badgeLabel.text = nome.length > 0 ? [[nome substringToIndex:1] uppercaseString] : @"P";
+    cell.badgeLabel.hidden = NO;
+    cell.thumbView.image = nil;
+    cell.thumbView.hidden = YES;
+
+    NSString *foto = SafeStr(p[@"foto"]);
+    if (foto.length > 0) {
+        NSString *fullURL = [foto hasPrefix:@"http"] ? foto : [kHestiaBase stringByAppendingString:foto];
+        cell.tag = indexPath.row;
+        [ServerAPI loadImage:fullURL completion:^(UIImage *image) {
+            if (image && cell.tag == indexPath.row) {
+                cell.thumbView.image = image;
+                cell.thumbView.hidden = NO;
+                cell.badgeLabel.hidden = YES;
+            }
+        }];
+    }
+
     cell.titleLbl.text = nome;
     cell.subLbl.text = [NSString stringWithFormat:@"%@ • %@", SafeStr(p[@"marca"]).length > 0 ? SafeStr(p[@"marca"]) : @"Sem marca", SafeStr(p[@"tipo"])];
     double preco = [p[@"preco"] doubleValue];
@@ -478,6 +655,13 @@ static inline UIColor *HestiaBorder(void)  { return ColorFromHex(0xEFE8DC); } //
     cell.pillLbl.backgroundColor = ColorFromHex(0xE6FFFA);
     cell.pillLbl.textColor = HestiaMint();
     return cell;
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    HestiaProductFormVC *vc = [[HestiaProductFormVC alloc] init];
+    vc.existingProduct = SafeDict(self.products[indexPath.row]);
+    vc.onSaved = ^{ [self loadProducts]; };
+    [self.navigationController pushViewController:vc animated:YES];
 }
 
 - (void)tableView:(UITableView *)tableView commitEditingStyle:(UITableViewCellEditingStyle)editingStyle forRowAtIndexPath:(NSIndexPath *)indexPath {

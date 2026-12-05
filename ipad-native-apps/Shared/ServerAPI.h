@@ -18,6 +18,15 @@ extern UIColor *ColorFromHex(uint32_t hex);
                fields:(NSDictionary<NSString *, NSString *> *)fields
            completion:(void (^)(id json, NSError *error))completion;
 
++ (void)sendMultipart:(NSString *)urlString
+               method:(NSString *)method
+               fields:(NSDictionary<NSString *, NSString *> *)fields
+             fileData:(NSData *)fileData
+            fileField:(NSString *)fileField
+             fileName:(NSString *)fileName
+             mimeType:(NSString *)mimeType
+           completion:(void (^)(id json, NSError *error))completion;
+
 + (void)loadImage:(NSString *)urlString
        completion:(void (^)(UIImage *image))completion;
 

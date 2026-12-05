@@ -112,6 +112,17 @@ UIColor *ColorFromHex(uint32_t hex) {
 + (void)postMultipart:(NSString *)urlString
                fields:(NSDictionary<NSString *, NSString *> *)fields
            completion:(void (^)(id json, NSError *error))completion {
+    [self sendMultipart:urlString method:@"POST" fields:fields fileData:nil fileField:nil fileName:nil mimeType:nil completion:completion];
+}
+
++ (void)sendMultipart:(NSString *)urlString
+               method:(NSString *)method
+               fields:(NSDictionary<NSString *, NSString *> *)fields
+             fileData:(NSData *)fileData
+            fileField:(NSString *)fileField
+             fileName:(NSString *)fileName
+             mimeType:(NSString *)mimeType
+           completion:(void (^)(id json, NSError *error))completion {
     NSURL *url = [NSURL URLWithString:urlString];
     if (!url) {
         NSError *err = [NSError errorWithDomain:@"ServerAPI" code:-1 userInfo:@{NSLocalizedDescriptionKey: @"URL inválida"}];
@@ -125,10 +136,17 @@ UIColor *ColorFromHex(uint32_t hex) {
         [body appendData:[[NSString stringWithFormat:@"--%@\r\n", boundary] dataUsingEncoding:NSUTF8StringEncoding]];
         [body appendData:[[NSString stringWithFormat:@"Content-Disposition: form-data; name=\"%@\"\r\n\r\n%@\r\n", key, val] dataUsingEncoding:NSUTF8StringEncoding]];
     }
+    if (fileData && fileField.length > 0) {
+        [body appendData:[[NSString stringWithFormat:@"--%@\r\n", boundary] dataUsingEncoding:NSUTF8StringEncoding]];
+        [body appendData:[[NSString stringWithFormat:@"Content-Disposition: form-data; name=\"%@\"; filename=\"%@\"\r\n", fileField, fileName ?: @"photo.jpg"] dataUsingEncoding:NSUTF8StringEncoding]];
+        [body appendData:[[NSString stringWithFormat:@"Content-Type: %@\r\n\r\n", mimeType ?: @"image/jpeg"] dataUsingEncoding:NSUTF8StringEncoding]];
+        [body appendData:fileData];
+        [body appendData:[@"\r\n" dataUsingEncoding:NSUTF8StringEncoding]];
+    }
     [body appendData:[[NSString stringWithFormat:@"--%@--\r\n", boundary] dataUsingEncoding:NSUTF8StringEncoding]];
 
     NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url];
-    req.HTTPMethod = @"POST";
+    req.HTTPMethod = method ?: @"POST";
     req.HTTPBody = body;
     [req setValue:[NSString stringWithFormat:@"multipart/form-data; boundary=%@", boundary] forHTTPHeaderField:@"Content-Type"];
     [req setValue:@"application/json" forHTTPHeaderField:@"Accept"];
