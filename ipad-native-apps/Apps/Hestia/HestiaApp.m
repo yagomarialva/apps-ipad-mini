@@ -388,13 +388,54 @@ static NSString *FullPhotoURL(NSString *foto) {
     NSDictionary *item = (ip.section == 0) ? SafeDict(self.pendingItems[ip.row]) : SafeDict(self.purchasedItems[ip.row]);
     NSDictionary *prod = SafeDict(item[@"product"]);
     NSString *name = SafeStr(item[@"name"]).length > 0 ? SafeStr(item[@"name"]) : SafeStr(prod[@"nome"]);
+    NSString *curQty = SafeNumStr(item[@"quantity"]);
+    NSString *curUnit = SafeStr(item[@"unit"]).length > 0 ? SafeStr(item[@"unit"]) : @"un";
 
-    UIAlertController *ac = [UIAlertController alertControllerWithTitle:name message:@"Remover este item da lista?" preferredStyle:UIAlertControllerStyleAlert];
-    [ac addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
-    [ac addAction:[UIAlertAction actionWithTitle:@"Remover" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a) {
+    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:name
+                                                                   message:[NSString stringWithFormat:@"Atual: %@ %@", curQty, curUnit]
+                                                            preferredStyle:UIAlertControllerStyleActionSheet];
+    [sheet addAction:[UIAlertAction actionWithTitle:@"Editar Quantidade" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        [self promptEditItem:item name:name currentQty:curQty currentUnit:curUnit];
+    }]];
+    [sheet addAction:[UIAlertAction actionWithTitle:@"Excluir" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a) {
         NSString *url = [NSString stringWithFormat:@"%@/api/v1/items/%@", kHestiaBase, SafeNumStr(item[@"id"])];
         [ServerAPI requestJSON:url method:@"DELETE" body:nil completion:^(id json, NSError *error) {
-            if (!error) [self reloadAll];
+            if (error) [ServerAPI showAlertOn:self title:@"Erro" message:error.localizedDescription];
+            else [self reloadAll];
+        }];
+    }]];
+    [sheet addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
+
+    UICollectionViewCell *cell = [self.collectionView cellForItemAtIndexPath:ip];
+    sheet.popoverPresentationController.sourceView = cell ?: self.collectionView;
+    sheet.popoverPresentationController.sourceRect = cell ? cell.bounds : CGRectMake(pt.x, pt.y, 1, 1);
+    [self presentViewController:sheet animated:YES completion:nil];
+}
+
+- (void)promptEditItem:(NSDictionary *)item name:(NSString *)name currentQty:(NSString *)curQty currentUnit:(NSString *)curUnit {
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:name message:@"Editar quantidade e unidade" preferredStyle:UIAlertControllerStyleAlert];
+    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) {
+        tf.placeholder = @"Quantidade (ex: 2)";
+        tf.text = curQty;
+        tf.keyboardType = UIKeyboardTypeDecimalPad;
+    }];
+    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) {
+        tf.placeholder = @"Unidade (ex: un, pct, kg)";
+        tf.text = curUnit;
+    }];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Salvar" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        NSString *qtyText = [ac.textFields[0].text stringByReplacingOccurrencesOfString:@"," withString:@"."];
+        double qty = [qtyText doubleValue];
+        if (qty <= 0) {
+            [ServerAPI showAlertOn:self title:@"Atenção" message:@"Informe uma quantidade maior que zero."];
+            return;
+        }
+        NSString *unit = ac.textFields[1].text.length > 0 ? ac.textFields[1].text : @"un";
+        NSString *url = [NSString stringWithFormat:@"%@/api/v1/items/%@", kHestiaBase, SafeNumStr(item[@"id"])];
+        [ServerAPI requestJSON:url method:@"PUT" body:@{@"quantity": @(qty), @"unit": unit} completion:^(id json, NSError *error) {
+            if (error) [ServerAPI showAlertOn:self title:@"Erro" message:error.localizedDescription];
+            else [self reloadAll];
         }];
     }]];
     [self presentViewController:ac animated:YES completion:nil];
