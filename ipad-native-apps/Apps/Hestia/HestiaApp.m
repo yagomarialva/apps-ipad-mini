@@ -253,6 +253,8 @@ static NSString *FullPhotoURL(NSString *foto) {
 @property (nonatomic, strong) NSArray *allProducts;
 @property (nonatomic, strong) NSArray *filteredCatalog;
 @property (nonatomic, strong) UITextField *searchField;
+@property (nonatomic, strong) UILabel *spentLbl;
+@property (nonatomic, strong) UILabel *estimatedLbl;
 @property (nonatomic, strong) UICollectionView *collectionView;
 @property (nonatomic, strong) UIRefreshControl *refreshControl;
 @end
@@ -289,12 +291,55 @@ static NSString *FullPhotoURL(NSString *foto) {
     [self.searchField addTarget:self action:@selector(filterCatalog) forControlEvents:UIControlEventEditingChanged];
     [searchWrap addSubview:self.searchField];
 
+    // Summary bar: Total Gasto (purchased) vs Estipulado (sum of all items * product price)
+    UIView *summaryCard = [[UIView alloc] initWithFrame:CGRectMake(16, 64, w - 32, 54)];
+    summaryCard.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    summaryCard.backgroundColor = BringSurface();
+    summaryCard.layer.cornerRadius = 12;
+    summaryCard.layer.borderWidth = 1.0;
+    summaryCard.layer.borderColor = BringBorder().CGColor;
+    [self.view addSubview:summaryCard];
+
+    CGFloat halfW = (w - 32) / 2.0;
+    UILabel *spentTitle = [[UILabel alloc] initWithFrame:CGRectMake(12, 6, halfW - 18, 14)];
+    spentTitle.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleRightMargin;
+    spentTitle.text = @"TOTAL GASTO";
+    spentTitle.font = [UIFont boldSystemFontOfSize:10];
+    spentTitle.textColor = BringMuted();
+    [summaryCard addSubview:spentTitle];
+
+    self.spentLbl = [[UILabel alloc] initWithFrame:CGRectMake(12, 22, halfW - 18, 24)];
+    self.spentLbl.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleRightMargin;
+    self.spentLbl.text = @"R$ 0.00";
+    self.spentLbl.font = [UIFont boldSystemFontOfSize:18];
+    self.spentLbl.textColor = BringAccent();
+    [summaryCard addSubview:self.spentLbl];
+
+    UIView *div = [[UIView alloc] initWithFrame:CGRectMake(halfW, 10, 1, 34)];
+    div.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin;
+    div.backgroundColor = BringBorder();
+    [summaryCard addSubview:div];
+
+    UILabel *estTitle = [[UILabel alloc] initWithFrame:CGRectMake(halfW + 12, 6, halfW - 24, 14)];
+    estTitle.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleLeftMargin;
+    estTitle.text = @"ESTIPULADO";
+    estTitle.font = [UIFont boldSystemFontOfSize:10];
+    estTitle.textColor = BringMuted();
+    [summaryCard addSubview:estTitle];
+
+    self.estimatedLbl = [[UILabel alloc] initWithFrame:CGRectMake(halfW + 12, 22, halfW - 24, 24)];
+    self.estimatedLbl.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleLeftMargin;
+    self.estimatedLbl.text = @"R$ 0.00";
+    self.estimatedLbl.font = [UIFont boldSystemFontOfSize:18];
+    self.estimatedLbl.textColor = BringInk();
+    [summaryCard addSubview:self.estimatedLbl];
+
     UICollectionViewFlowLayout *layout = [[UICollectionViewFlowLayout alloc] init];
     layout.minimumInteritemSpacing = 12;
     layout.minimumLineSpacing = 12;
     layout.sectionInset = UIEdgeInsetsMake(6, 16, 16, 16);
 
-    self.collectionView = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 68, w, self.view.bounds.size.height - 68) collectionViewLayout:layout];
+    self.collectionView = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 126, w, self.view.bounds.size.height - 126) collectionViewLayout:layout];
     self.collectionView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     self.collectionView.backgroundColor = BringBg();
     self.collectionView.alwaysBounceVertical = YES;
@@ -319,11 +364,23 @@ static NSString *FullPhotoURL(NSString *foto) {
 - (void)splitItems {
     self.pendingItems = [NSMutableArray array];
     self.purchasedItems = [NSMutableArray array];
+    double spent = 0.0;
+    double estimated = 0.0;
     for (id obj in SafeArr(self.listData[@"items"])) {
         NSDictionary *it = SafeDict(obj);
-        if ([it[@"is_purchased"] boolValue]) [self.purchasedItems addObject:it];
-        else [self.pendingItems addObject:it];
+        double qty = [it[@"quantity"] doubleValue];
+        double preco = [SafeDict(it[@"product"])[@"preco"] doubleValue];
+        double lineTotal = qty * preco;
+        estimated += lineTotal;
+        if ([it[@"is_purchased"] boolValue]) {
+            spent += lineTotal;
+            [self.purchasedItems addObject:it];
+        } else {
+            [self.pendingItems addObject:it];
+        }
     }
+    self.spentLbl.text = [NSString stringWithFormat:@"R$ %.2f", spent];
+    self.estimatedLbl.text = [NSString stringWithFormat:@"R$ %.2f", estimated];
     [self filterCatalog];
 }
 
@@ -780,8 +837,16 @@ static NSString *FullPhotoURL(NSString *foto) {
     NSDictionary *list = SafeDict(self.lists[indexPath.row]);
     NSArray *items = SafeArr(list[@"items"]);
     NSInteger doneCount = 0;
+    double spent = 0.0;
+    double estimated = 0.0;
     for (NSDictionary *it in items) {
-        if ([SafeDict(it)[@"is_purchased"] boolValue]) doneCount++;
+        NSDictionary *d = SafeDict(it);
+        double lineTotal = [d[@"quantity"] doubleValue] * [SafeDict(d[@"product"])[@"preco"] doubleValue];
+        estimated += lineTotal;
+        if ([d[@"is_purchased"] boolValue]) {
+            doneCount++;
+            spent += lineTotal;
+        }
     }
     NSString *name = SafeStr(list[@"name"]);
     BOOL allDone = (items.count > 0 && doneCount == (NSInteger)items.count);
@@ -791,7 +856,9 @@ static NSString *FullPhotoURL(NSString *foto) {
     cell.symbolLbl.text = name.length > 0 ? [[name substringToIndex:1] uppercaseString] : @"L";
     cell.titleLbl.text = name;
     cell.subLbl.hidden = NO;
-    cell.subLbl.text = SafeStr(list[@"description"]).length > 0 ? SafeStr(list[@"description"]) : @"Lista de compras";
+    cell.subLbl.text = estimated > 0
+        ? [NSString stringWithFormat:@"Gasto: R$ %.2f • Est: R$ %.2f", spent, estimated]
+        : (SafeStr(list[@"description"]).length > 0 ? SafeStr(list[@"description"]) : @"Lista de compras");
     cell.badgeLbl.hidden = NO;
     cell.badgeLbl.text = [NSString stringWithFormat:@"%ld/%lu", (long)doneCount, (unsigned long)items.count];
     cell.progressBar.hidden = NO;
