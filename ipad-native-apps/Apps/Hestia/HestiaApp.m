@@ -72,6 +72,7 @@ static NSString *FullPhotoURL(NSString *foto) {
 @property (nonatomic, strong) UIImageView *thumbView;
 @property (nonatomic, strong) UILabel *symbolLbl;
 @property (nonatomic, strong) UILabel *badgeLbl;
+@property (nonatomic, strong) UILabel *priceOverlayLbl;
 @property (nonatomic, strong) UILabel *titleLbl;
 @property (nonatomic, strong) UILabel *subLbl;
 @property (nonatomic, strong) UIProgressView *progressBar;
@@ -112,6 +113,16 @@ static NSString *FullPhotoURL(NSString *foto) {
         _badgeLbl.hidden = YES;
         [_tileView addSubview:_badgeLbl];
 
+        _priceOverlayLbl = [[UILabel alloc] initWithFrame:CGRectZero];
+        _priceOverlayLbl.font = [UIFont boldSystemFontOfSize:11];
+        _priceOverlayLbl.textColor = [UIColor whiteColor];
+        _priceOverlayLbl.backgroundColor = [UIColor colorWithWhite:0 alpha:0.68];
+        _priceOverlayLbl.textAlignment = NSTextAlignmentCenter;
+        _priceOverlayLbl.layer.cornerRadius = 7;
+        _priceOverlayLbl.clipsToBounds = YES;
+        _priceOverlayLbl.hidden = YES;
+        [_tileView addSubview:_priceOverlayLbl];
+
         _titleLbl = [[UILabel alloc] initWithFrame:CGRectZero];
         _titleLbl.font = [UIFont boldSystemFontOfSize:13];
         _titleLbl.textColor = [UIColor whiteColor];
@@ -151,6 +162,12 @@ static NSString *FullPhotoURL(NSString *foto) {
     if (imgSize < 34) imgSize = 34;
     _thumbView.frame = CGRectMake((w - imgSize) / 2.0, 12, imgSize, imgSize);
     _symbolLbl.frame = _thumbView.frame;
+
+    if (!_priceOverlayLbl.hidden) {
+        CGSize ps = [_priceOverlayLbl.text sizeWithAttributes:@{NSFontAttributeName: _priceOverlayLbl.font}];
+        CGFloat pw = MIN(imgSize, MAX(48, ps.width + 12));
+        _priceOverlayLbl.frame = CGRectMake((w - pw) / 2.0, CGRectGetMaxY(_thumbView.frame) - 20, pw, 18);
+    }
 
     if (!_subLbl.hidden) {
         _titleLbl.frame = CGRectMake(6, h - 42, w - 12, 20);
@@ -568,7 +585,7 @@ static NSString *FullPhotoURL(NSString *foto) {
 - (UICollectionReusableView *)collectionView:(UICollectionView *)collectionView viewForSupplementaryElementOfKind:(NSString *)kind atIndexPath:(NSIndexPath *)indexPath {
     BringSectionHeader *hdr = [collectionView dequeueReusableSupplementaryViewOfKind:kind withReuseIdentifier:@"BringHeader" forIndexPath:indexPath];
     if (indexPath.section == 0) {
-        hdr.titleLbl.text = [NSString stringWithFormat:@"PARA COMPRAR (%lu)  •  Toque para marcar, segure para remover", (unsigned long)self.pendingItems.count];
+        hdr.titleLbl.text = [NSString stringWithFormat:@"PARA COMPRAR (%lu)  •  Toque para marcar, segure para editar/excluir", (unsigned long)self.pendingItems.count];
     } else if (indexPath.section == 1) {
         hdr.titleLbl.text = [NSString stringWithFormat:@"NO CARRINHO (%lu)", (unsigned long)self.purchasedItems.count];
     } else {
@@ -594,6 +611,7 @@ static NSString *FullPhotoURL(NSString *foto) {
 - (UICollectionViewCell *)collectionView:(UICollectionView *)collectionView cellForItemAtIndexPath:(NSIndexPath *)indexPath {
     BringTileCell *cell = [collectionView dequeueReusableCellWithReuseIdentifier:@"BringTile" forIndexPath:indexPath];
     cell.progressBar.hidden = YES;
+    cell.priceOverlayLbl.hidden = YES;
     cell.thumbView.image = nil;
     cell.thumbView.hidden = YES;
     cell.symbolLbl.hidden = NO;
@@ -608,6 +626,7 @@ static NSString *FullPhotoURL(NSString *foto) {
         NSString *unit = SafeStr(item[@"unit"]);
         NSString *sector = SafeStr(item[@"sector"]).length > 0 ? SafeStr(item[@"sector"]) : SafeStr(prod[@"tipo"]);
         NSString *foto = FullPhotoURL(SafeStr(prod[@"foto"]));
+        double lineTotal = [item[@"quantity"] doubleValue] * [prod[@"preco"] doubleValue];
 
         cell.tileView.backgroundColor = purchased ? BringTeal() : BringCoral();
         cell.tileView.alpha = purchased ? 0.78 : 1.0;
@@ -616,6 +635,10 @@ static NSString *FullPhotoURL(NSString *foto) {
         cell.subLbl.text = SectorLabelForKey(sector);
         cell.badgeLbl.hidden = NO;
         cell.badgeLbl.text = [NSString stringWithFormat:@"%@ %@", qty, unit];
+        if (lineTotal > 0) {
+            cell.priceOverlayLbl.hidden = NO;
+            cell.priceOverlayLbl.text = [NSString stringWithFormat:@"R$ %.2f", lineTotal];
+        }
         cell.symbolLbl.text = purchased ? @"✓" : (name.length > 0 ? [[name substringToIndex:1] uppercaseString] : @"•");
 
         if (foto.length > 0 && !purchased) {
